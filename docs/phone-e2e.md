@@ -121,6 +121,18 @@ These can be seen on a phone, but need something the script can't or shouldn't d
 | `RN-010` | Phone-testable, but needs a React Native demo app. Not in this PR. |
 | `RN-011` | Phone-testable, but needs a React Native demo app. Not in this PR. |
 
+## On a Galaxy S24 FE
+
+On a Galaxy S24 FE with Android 17, all 12 automated checks were confirmed. The screenshots also showed two problems in the fixed build that the checks don't cover, and `mvpsync fix` now handles both. The notification icons are painted out in these images.
+
+The clock and status icons were white on a white bar:
+
+![Status bar: before, old mvpsync fix, mvpsync fix now](demo/s24fe-status-bar.png)
+
+A screen whose root view has its own padding lost its margins:
+
+![Margins: before, old mvpsync fix, mvpsync fix now](demo/s24fe-margins.png)
+
 ## In CI
 
 The `phone-e2e` workflow builds and lints the three APKs, uploads them as `phone-e2e-apks`, then runs the same script with `pwsh` on an API 37 Pixel 7 emulator and puts `report.md` in the job summary. An emulator is not a phone: it has no Wi-Fi router, no camera cutout and a generic Android build, so a check can come out differently there. On the emulator all 12 automated checks were confirmed: the local network check passes because the emulator's gateway refuses at once for the API 35 build and never answers for the API 37 builds. The S24 run is the one that counts.
