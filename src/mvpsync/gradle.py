@@ -56,6 +56,13 @@ def _assignments(text: str, names: tuple[str, ...]) -> list[tuple[int, str, str]
     for m in pattern.finditer(text):
         line = text.count("\n", 0, m.start(1)) + 1
         expr = m.group(3)
+        if expr.strip().startswith("{"):
+            # AGP 9 block form: targetSdk { version = release(36) }
+            block = text[m.start(3): m.start(3) + 400]
+            inner = re.search(r"version\s*=\s*(?:release|preview)\(\s*([^){]+?)\s*\)|version\s*=\s*([^\n{}]+)", block)
+            if inner:
+                out.append((line, m.group(1), (inner.group(1) or inner.group(2)).strip()))
+            continue
         if m.group(2) == "(":
             expr = "(" + expr
             expr = _balance(expr)
@@ -186,15 +193,43 @@ class Resolver:
         return None
 
 
+APPLY_FROM = re.compile(r"""apply\s*\(?\s*from\s*(?::|=)\s*(?:rootProject\.file\(|file\()?\s*["']([^"']+)["']""")
+
+
+def applied_scripts(gradle_file: Path, android_root: Path) -> list[Path]:
+    """Scripts pulled in with `apply from: "../common.gradle"` and similar."""
+    text = strip_comments(gradle_file.read_text(encoding="utf-8", errors="replace"))
+    out = []
+    for m in APPLY_FROM.finditer(text):
+        ref = m.group(1)
+        if ref.startswith("http"):
+            continue
+        ref = ref.replace("$rootDir/", "").replace("${rootDir}/", "").replace("$rootProject.projectDir/", "")
+        for base in (gradle_file.parent, android_root):
+            cand = (base / ref).resolve()
+            if cand.is_file():
+                out.append(cand)
+                break
+    return out
+
+
 def read_module_sdks(gradle_file: Path, resolver: Resolver) -> dict[str, SdkValue]:
     """Return target/compile/min SDK values for one module's build file."""
-    text = strip_comments(gradle_file.read_text(encoding="utf-8", errors="replace"))
+    files = [gradle_file] + applied_scripts(gradle_file, resolver.android_root)
+    texts = [(f, strip_comments(f.read_text(encoding="utf-8", errors="replace"))) for f in files]
     result: dict[str, SdkValue] = {}
     for kind, names in KEYS.items():
-        hits = _assignments(text, names)
-        if hits:
-            line, _, expr = hits[0]
-            result[kind] = resolver.resolve(expr, resolver._rel(gradle_file, line))
+        found = None
+        for path, text in texts:
+            hits = _assignments(text, names)
+            if hits:
+                found = (path, hits[0])
+                break
+        if found:
+            path, (line, _, expr) = found
+            result[kind] = resolver.resolve(expr, resolver._rel(path, line))
+            if path != gradle_file and result[kind].note is None:
+                result[kind].note = f"set in {path.name}, applied by the module"
         else:
             conv = resolver.convention_value(kind)
             result[kind] = conv or SdkValue(None, None, None, "not set in the build files")

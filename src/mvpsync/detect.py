@@ -29,6 +29,20 @@ TYPE_LABELS = {
 }
 
 
+def is_test_source_set(name: str) -> bool:
+    """`test`, `androidTest`, `testDebug`, `sharedTest`... hold tests, not shipped code."""
+    low = name.lower()
+    return low.startswith(("test", "androidtest", "sharedtest", "testshared", "screenshottest")) \
+        or low.endswith("test") or low.endswith("tests")
+
+
+def is_test_module(name: str) -> bool:
+    """Helper modules that only tests use (`testShared`, `test-utils`, `benchmark`)."""
+    low = name.lower().replace("-", "").replace("_", "")
+    return low.startswith(("test", "androidtest", "benchmark", "baselineprofile")) \
+        or low.endswith(("test", "tests", "testing", "testutils", "testfixtures"))
+
+
 @dataclass
 class Module:
     name: str
@@ -91,8 +105,12 @@ class App:
         files: list[Path] = []
         for m in self.modules:
             src = m.path / "src"
-            if src.is_dir():
-                files += iter_files(src, suffixes)
+            if is_test_module(m.path.name) or not src.is_dir():
+                continue
+            for source_set in sorted(p for p in src.iterdir() if p.is_dir()):
+                if is_test_source_set(source_set.name):
+                    continue
+                files += iter_files(source_set, suffixes)
         return files
 
     def wrapper_files(self, suffixes: tuple[str, ...]) -> list[Path]:
@@ -124,9 +142,37 @@ def _module_files(android_root: Path) -> list[Path]:
     return found
 
 
-def _read_module(gradle_file: Path, android_root: Path, resolver: Resolver) -> Module | None:
+def _catalog_plugins(android_root: Path) -> dict[str, str]:
+    """Map version-catalog plugin aliases (`libs.plugins.android`) to plugin ids."""
+    import tomllib
+    out: dict[str, str] = {}
+    for path in (android_root / "gradle").glob("*.versions.toml"):
+        try:
+            data = tomllib.loads(path.read_text(encoding="utf-8", errors="replace"))
+        except tomllib.TOMLDecodeError:
+            continue
+        for alias, spec in (data.get("plugins") or {}).items():
+            pid = spec.get("id") if isinstance(spec, dict) else str(spec).split(":")[0]
+            if pid:
+                out[re.sub(r"[-_]", ".", alias)] = pid
+    return out
+
+
+def _plugin_text(text: str, plugins: dict[str, str]) -> str:
+    """Append the real plugin ids behind `alias(libs.plugins.x)` so regexes can see them."""
+    ids = []
+    for m in re.finditer(r"alias\(\s*libs\.plugins\.([\w.]+)\s*\)", text):
+        pid = plugins.get(m.group(1))
+        if pid:
+            ids.append(pid)
+    return text + "\n" + "\n".join(ids)
+
+
+def _read_module(gradle_file: Path, android_root: Path, resolver: Resolver,
+                 plugins: dict[str, str]) -> Module | None:
     text = strip_comments(gradle_file.read_text(encoding="utf-8", errors="replace"))
-    is_app = bool(APP_PLUGIN.search(text))
+    text = _plugin_text(text, plugins)
+    is_app = bool(APP_PLUGIN.search(text)) or bool(re.search(r"\bapplicationId\b", text))
     if not is_app and not LIB_PLUGIN.search(text):
         return None
     path = gradle_file.parent
@@ -191,10 +237,11 @@ def _app_type(project: ProjectRoot, modules: list[Module]) -> tuple[str, str | N
     return "unknown", None, tags
 
 
-def detect_app(project: ProjectRoot) -> App:
+def detect_app(project: ProjectRoot, name: str | None = None) -> App:
     resolver = Resolver(project.android_root, project.root)
-    modules = [m for m in (_read_module(f, project.android_root, resolver)
+    plugins = _catalog_plugins(project.android_root)
+    modules = [m for m in (_read_module(f, project.android_root, resolver, plugins)
                            for f in _module_files(project.android_root)) if m]
     app_type, version, tags = _app_type(project, modules)
-    return App(name=project.name, root=project.root, android_root=project.android_root,
+    return App(name=name or project.name, root=project.root, android_root=project.android_root,
                app_type=app_type, modules=modules, framework_version=version, tags=tags)

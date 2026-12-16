@@ -10,3 +10,7 @@ docs = ["https://developer.android.com/about/versions/15/behavior-changes-15#dat
 [[match]]
 kind = "manifest"
 pattern = 'foregroundServiceType="[^"]*dataSync'
+
+[[unless]]
+kind = "code"
+pattern = '\bfun\s+onTimeout\s*\(|\bvoid\s+onTimeout\s*\('

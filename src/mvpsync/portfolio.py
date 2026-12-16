@@ -25,6 +25,9 @@ WRAPPER_MARKERS = ("package.json", "pubspec.yaml", "capacitor.config.json",
                    "capacitor.config.ts", "capacitor.config.js", "config.xml")
 
 
+GENERIC_NAMES = {"app", "apps", "android", "mobile", "client", "frontend", "flutter", "src"}
+
+
 @dataclass(frozen=True)
 class ProjectRoot:
     """One app found in the portfolio."""
@@ -35,6 +38,16 @@ class ProjectRoot:
     @property
     def name(self) -> str:
         return self.root.name
+
+    def display_name(self, portfolio: Path) -> str:
+        """Folder name, or its path in the portfolio when the name says nothing (`app`)."""
+        if self.root.name.lower() not in GENERIC_NAMES:
+            return self.root.name
+        try:
+            rel = self.root.resolve().relative_to(portfolio.resolve())
+        except ValueError:
+            return self.root.name
+        return rel.as_posix() if len(rel.parts) > 1 else self.root.name
 
 
 def _has_settings(folder: Path) -> bool:
