@@ -22,6 +22,9 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
 
     sub.add_parser("recipes", help="list the checks and the API level each applies from")
+    skill = sub.add_parser("skill", help="export the checks as an agent skill (SKILL.md + reference)")
+    skill.add_argument("--out", type=Path, default=None,
+                       help="folder to write the skill into (default: skills/android-target-sdk-upgrade)")
 
     scan = sub.add_parser("scan", help="scan a folder of Android apps")
     scan.add_argument("portfolio", type=Path, help="one app, or a folder holding many")
@@ -128,6 +131,12 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.command == "scan":
         return cmd_scan(args)
+    if args.command == "skill":
+        from mvpsync.skill import SKILL_NAME, export_skill
+        out = args.out or Path("skills") / SKILL_NAME
+        for path in export_skill(out):
+            print(f"Wrote {path}")
+        return 0
     if args.command == "recipes":
         for r in sorted(load_recipes(), key=lambda r: (r.introduced_in, r.id)):
             print(f"{r.id:8} API {r.introduced_in or 'any':<3} {r.severity:6} autofix:{r.autofix:7} {r.title}")

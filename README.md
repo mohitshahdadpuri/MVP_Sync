@@ -17,7 +17,7 @@ MVP 1 is being built in steps, one pull request each:
 3. Gap checks for API 35, 36 and 37, written as recipes
 4. Portfolio report in HTML and JSON
 5. Accuracy run on public open-source apps ([results](docs/accuracy/README.md))
-6. Recipes packaged as an agent skill (Claude Code, Codex, Gemini)
+6. Recipes packaged as an agent skill for Claude Code, Codex and Gemini CLI ([how to use it](docs/agent-skill.md))
 7. One verified fix pull request on a demo app
 
 ## Usage
