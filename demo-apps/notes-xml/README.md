@@ -12,3 +12,16 @@ on a phone and a tablet emulator:
 
 It uses only the Android framework (no AndroidX), so the build needs nothing
 but the Android Gradle Plugin.
+
+## Result (API 37 emulator, from the demo-verify workflow)
+
+All three versions build and pass lint. On the phone, raising only the SDK
+level pushes the title under the status bar and the button under the gesture
+bar; after `mvpsync fix` the app looks as it did before. On the tablet, the
+target-35 build is letterboxed in portrait (Android shows its own tip about
+it); at target 37 it fills the screen, and after the fix the title and button
+are clear of the system bars.
+
+![Phone: before, SDK bump only, after mvpsync fix](../../docs/demo/phone.png)
+
+![Tablet: before, SDK bump only, after mvpsync fix](../../docs/demo/tablet.png)
