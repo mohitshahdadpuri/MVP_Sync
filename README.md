@@ -26,7 +26,15 @@ MVP 1 is being built in steps, one pull request each:
 pip install -e ".[dev]"
 mvpsync scan path/to/portfolio            # one app, or a folder of many
 mvpsync scan path/to/portfolio --target-sdk 36   # default is 37
+mvpsync scan path/to/portfolio --out reports      # writes report.html and report.json
+mvpsync recipes                                   # list every check
 ```
+
+The HTML report is for clients: a summary of how many apps are at risk, then each
+app's gaps with severity, the API level they start at, whether they already affect
+users, whether we can fix them automatically, and the file and line. The JSON
+report has the same data for tools. CI uploads a sample report built from the test
+fixtures as the `sample-report` artifact.
 
 ## Recipes
 
