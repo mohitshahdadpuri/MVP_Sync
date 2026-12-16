@@ -72,6 +72,8 @@ jobs:
       fail-fast: false
       matrix:
         device: [pixel_7, pixel_tablet]
+    env:
+      ANDROID_AVD_HOME: /home/runner/.android/avd
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -94,10 +96,14 @@ jobs:
           echo "Using $IMG"
           test -n "$IMG"
           "$SDKM" --install emulator platform-tools "$IMG" > /dev/null
+          mkdir -p "$ANDROID_AVD_HOME"
           echo no | "$AVDM" create avd -n demo -k "$IMG" -d "${{ matrix.device }}" --force
+          "$AVDM" list avd
+          ls -la "$ANDROID_AVD_HOME"
       - name: Boot the emulator and take screenshots
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          emulator -list-avds
           emulator -avd demo -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot > emulator.log 2>&1 &
           timeout 900 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 5; done' || { tail -50 emulator.log; exit 1; }
           for s in window_animation_scale transition_animation_scale animator_duration_scale; do
