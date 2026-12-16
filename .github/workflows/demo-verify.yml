@@ -152,6 +152,14 @@ jobs:
             cat evidence/fix.diff
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: Print the contact sheets as base64
+        # Lets tools that can read job logs, but not artifact storage, fetch the evidence.
+        run: |
+          for f in sheets/*.png; do
+            echo "BEGIN-PNG $(basename "$f")"
+            base64 -w 0 "$f"; echo
+            echo "END-PNG"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: demo-evidence
