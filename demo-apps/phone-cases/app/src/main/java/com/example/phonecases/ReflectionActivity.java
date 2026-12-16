@@ -2,6 +2,7 @@ package com.example.phonecases;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.os.Handler;
 import android.os.Looper;
 import android.os.MessageQueue;
 import android.widget.TextView;
@@ -31,13 +32,20 @@ public class ReflectionActivity extends Activity {
     }
 
     private void checkMessageQueue() {
+        // Park a message in the queue first, so the old queue's list can't be empty.
+        Handler handler = new Handler(Looper.getMainLooper());
+        Runnable parked = () -> { };
+        handler.postDelayed(parked, 60_000);
         try {
             Field messages = MessageQueue.class.getDeclaredField("mMessages");
             messages.setAccessible(true);
             Object head = messages.get(Looper.getMainLooper().getQueue());
-            Probe.report(this, "MQ-001", "ok", "mMessages=" + (head == null ? "null" : "set"));
+            // The new queue keeps the field but no longer uses it, so the hack reads null.
+            Probe.report(this, "MQ-001", head == null ? "empty" : "ok", "mMessages=" + (head == null ? "null" : "set"));
         } catch (Throwable t) {
             Probe.report(this, "MQ-001", "blocked", t.getClass().getSimpleName() + ":" + t.getMessage());
+        } finally {
+            handler.removeCallbacks(parked);
         }
     }
 

@@ -74,9 +74,9 @@ It runs in Windows PowerShell 5.1 and in PowerShell 7, and on macOS or Linux wit
 | `PB-002` | onKeyDown() no longer gets KEYCODE_BACK. | Before: Back is caught and the screen stays. Bumped: the screen closes. |
 | `PB-003` | The manifest opt-out still keeps onBackPressed() working on API 36 and 37. | All three builds catch Back. This confirms the opt-out is still honoured, so the finding stays low severity. |
 | `TXT-001` | elegantTextHeight=false is ignored, so tall scripts get the taller line height. | Before: the two Burmese lines have different heights. Bumped: the same height. |
-| `MQ-001` | Reflection on MessageQueue.mMessages stops working with the new MessageQueue. | Logcat only. |
+| `MQ-001` | Reflection on MessageQueue.mMessages stops working with the new MessageQueue. | Logcat only. On the old queue the hack reads the pending message list. On the new one the field is still there but stays empty, so the hack silently reads nothing. |
 | `REF-001` | Writing a static final field by reflection throws. | Logcat only. |
-| `NET-001` | Connections to the Wi-Fi router fail without ACCESS_LOCAL_NETWORK. | Needs the phone on Wi-Fi. Before: the router answers. Bumped: the connection is refused with a permission error. |
+| `NET-001` | Connections to the Wi-Fi router fail without ACCESS_LOCAL_NETWORK. | Needs the phone on Wi-Fi. Before: the router answers or refuses at once. Bumped: the connection is blocked or never answered. |
 | `AUD-001` | Audio focus requests from the background are refused without a foreground service. | The script presses Home, then the app asks for focus. No sound plays. |
 | `CP2-001` | The contacts Data view no longer has the account columns. | Only checks whether the column exists. No contact is read. |
 

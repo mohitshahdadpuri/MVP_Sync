@@ -10,8 +10,9 @@ import android.os.Looper;
 import android.widget.TextView;
 
 /**
- * AUD-001: asks for audio focus three seconds after start. The E2E script
- * presses Home first, so the request comes from the background. No sound plays.
+ * AUD-001: asks for audio focus a few seconds after start (the "delayMs"
+ * extra, 10 seconds by default). The E2E script presses Home first, so the
+ * request comes from the background. No sound plays.
  */
 public class AudioActivity extends Activity {
 
@@ -25,7 +26,7 @@ public class AudioActivity extends Activity {
         text.setText(R.string.running);
         text.setPadding(48, 200, 48, 48);
         setContentView(text);
-        main.postDelayed(this::requestFocus, 3000);
+        main.postDelayed(this::requestFocus, getIntent().getIntExtra("delayMs", 10_000));
     }
 
     @Override
