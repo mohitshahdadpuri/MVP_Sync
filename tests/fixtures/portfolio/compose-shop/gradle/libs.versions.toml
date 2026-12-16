@@ -1,0 +1,14 @@
+[versions]
+agp = "8.7.3"
+compileSdk = "35"
+targetSdk = "35"
+minSdk = "26"
+composeBom = "2024.12.01"
+
+[libraries]
+androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
+androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version = "2.1.0" }
