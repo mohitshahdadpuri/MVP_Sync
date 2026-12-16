@@ -1,0 +1,198 @@
+{
+  "package": "com.example.phonecases",
+  "tag": "MvpSyncE2E",
+  "variants": {
+    "before": "the demo app as written, targeting API 35",
+    "bumped": "only targetSdk and compileSdk raised to 37",
+    "fixed": "after mvpsync fix --target-sdk 37"
+  },
+  "cases": [
+    {
+      "id": "SDK-001", "status": "automated", "min_api": 35,
+      "check": "The installed app reports the target SDK the build should have.",
+      "look": "dumpsys package shows targetSdk=35 for before, 37 for bumped and fixed."
+    },
+    {
+      "id": "E2E-010", "status": "automated", "min_api": 35,
+      "activity": ".InsetsActivity", "action": "none", "wait": 2, "screenshot": true,
+      "old": ["clear"], "new": ["overlap"],
+      "expect": {"before": "old", "bumped": "new", "fixed": "old"},
+      "check": "The title sits under the status bar, or the bottom button under the navigation bar.",
+      "look": "Bumped: the title runs under the clock and the button touches the gesture bar. Fixed: both clear, like before."
+    },
+    {
+      "id": "E2E-020", "status": "automated", "min_api": 36, "from": "E2E-010",
+      "expect": {"before": "old", "bumped": "new", "fixed": "old"},
+      "check": "The theme's edge-to-edge opt-out stops working, so the same screen goes edge-to-edge.",
+      "look": "Read from the E2E-010 screen: before keeps the old look only because of the opt-out."
+    },
+    {
+      "id": "E2E-011", "status": "manual-screen", "min_api": 35,
+      "activity": ".InsetsActivity", "screenshot": true,
+      "check": "Window.setStatusBarColor() does nothing on an edge-to-edge screen.",
+      "look": "Compare the status bar in the three insets screenshots. Before: a dark blue bar above the green title. Bumped: the bar is see-through and the green title runs under it. Fixed: the call is gone and the bar shows the white screen behind it."
+    },
+    {
+      "id": "E2E-012", "status": "manual-screen", "min_api": 35,
+      "activity": ".InsetsActivity", "screenshot": true,
+      "check": "statusBarColor and navigationBarColor in the theme do nothing on an edge-to-edge screen.",
+      "look": "Same screenshots as E2E-011. mvpsync fix leaves these theme lines on purpose, for older phones."
+    },
+    {
+      "id": "E2E-013", "status": "automated", "min_api": 35,
+      "activity": ".CutoutActivity", "action": "none", "wait": 4, "screenshot": true,
+      "old": ["clear"], "new": ["under-cutout"], "skip": ["no-cutout"],
+      "expect": {"before": "old", "bumped": "new", "fixed": "any"},
+      "check": "The 'never' cutout mode is treated as 'always', so the label runs under the camera cutout in landscape.",
+      "look": "Landscape screenshot: bumped shows the blue label reaching the camera hole. There is no automatic fix, so fixed is recorded but not judged."
+    },
+    {
+      "id": "PB-001", "status": "automated", "min_api": 36,
+      "activity": ".BackActivity", "action": "back", "wait": 2,
+      "old": ["handled"], "new": ["not-handled"],
+      "expect": {"before": "old", "bumped": "new", "fixed": "new"},
+      "check": "onBackPressed() is no longer called when the user goes back.",
+      "look": "Before: Back is caught and the screen stays. Bumped: the screen closes."
+    },
+    {
+      "id": "PB-002", "status": "automated", "min_api": 36,
+      "activity": ".KeyBackActivity", "action": "back", "wait": 2,
+      "old": ["handled"], "new": ["not-handled"],
+      "expect": {"before": "old", "bumped": "new", "fixed": "new"},
+      "check": "onKeyDown() no longer gets KEYCODE_BACK.",
+      "look": "Before: Back is caught and the screen stays. Bumped: the screen closes."
+    },
+    {
+      "id": "PB-003", "status": "automated", "min_api": 36,
+      "activity": ".OptOutBackActivity", "action": "back", "wait": 2,
+      "old": ["handled"], "new": ["not-handled"],
+      "expect": {"before": "old", "bumped": "old", "fixed": "old"},
+      "check": "The manifest opt-out still keeps onBackPressed() working on API 36 and 37.",
+      "look": "All three builds catch Back. This confirms the opt-out is still honoured, so the finding stays low severity."
+    },
+    {
+      "id": "TXT-001", "status": "automated", "min_api": 36,
+      "activity": ".TextHeightActivity", "action": "none", "wait": 2, "screenshot": true,
+      "old": ["applied"], "new": ["ignored"],
+      "expect": {"before": "old", "bumped": "new", "fixed": "new"},
+      "check": "elegantTextHeight=false is ignored, so tall scripts get the taller line height.",
+      "look": "Before: the two Burmese lines have different heights. Bumped: the same height."
+    },
+    {
+      "id": "MQ-001", "status": "automated", "min_api": 37,
+      "activity": ".ReflectionActivity", "action": "none", "wait": 2,
+      "old": ["ok"], "new": ["blocked"],
+      "expect": {"before": "old", "bumped": "new", "fixed": "new"},
+      "check": "Reflection on MessageQueue.mMessages stops working with the new MessageQueue.",
+      "look": "Logcat only."
+    },
+    {
+      "id": "REF-001", "status": "automated", "min_api": 37,
+      "activity": ".ReflectionActivity", "action": "none", "wait": 2,
+      "old": ["ok"], "new": ["blocked"],
+      "expect": {"before": "old", "bumped": "new", "fixed": "new"},
+      "check": "Writing a static final field by reflection throws.",
+      "look": "Logcat only."
+    },
+    {
+      "id": "NET-001", "status": "automated", "min_api": 37,
+      "activity": ".LocalNetworkActivity", "action": "none", "wait": 6,
+      "old": ["reached"], "new": ["blocked"], "skip": ["no-network", "timeout"],
+      "expect": {"before": "old", "bumped": "new", "fixed": "new"},
+      "check": "Connections to the Wi-Fi router fail without ACCESS_LOCAL_NETWORK.",
+      "look": "Needs the phone on Wi-Fi. Before: the router answers. Bumped: the connection is refused with a permission error."
+    },
+    {
+      "id": "AUD-001", "status": "automated", "min_api": 37,
+      "activity": ".AudioActivity", "action": "home", "wait": 5,
+      "old": ["granted"], "new": ["denied"],
+      "expect": {"before": "old", "bumped": "new", "fixed": "new"},
+      "check": "Audio focus requests from the background are refused without a foreground service.",
+      "look": "The script presses Home, then the app asks for focus. No sound plays."
+    },
+    {
+      "id": "CP2-001", "status": "automated", "min_api": 37,
+      "activity": ".ContactsActivity", "action": "none", "wait": 2, "grant": "android.permission.READ_CONTACTS",
+      "old": ["present"], "new": ["missing"],
+      "expect": {"before": "old", "bumped": "new", "fixed": "new"},
+      "check": "The contacts Data view no longer has the account columns.",
+      "look": "Only checks whether the column exists. No contact is read."
+    },
+    {
+      "id": "SMS-001", "status": "manual", "min_api": 37,
+      "why": "Needs a real SMS with a one-time code, sent from another phone.",
+      "look": "Install an app that reads SMS codes, send yourself a code, and check it is held back."
+    },
+    {
+      "id": "FGS-001", "status": "manual", "min_api": 35,
+      "why": "The limit is 6 hours. Shortening it needs a device_config change, which this script won't make on your phone.",
+      "look": "Android's docs give an adb device_config command that shortens the timeout for testing. Run it only if you're happy to change that setting, and reset it afterwards."
+    },
+    {
+      "id": "FGS-002", "status": "manual", "min_api": 35,
+      "why": "Needs a reboot, and BOOT_COMPLETED can't be sent from adb on a retail phone.",
+      "look": "Install an app with the receiver, reboot, and check the foreground service doesn't start."
+    },
+    {
+      "id": "HLT-001", "status": "manual", "min_api": 36,
+      "why": "The new health permissions show a system dialog that needs a person to read and answer.",
+      "look": "Request BODY_SENSORS from an API 36 build and check which permission dialog appears."
+    },
+    {
+      "id": "BAL-001", "status": "manual", "min_api": 37,
+      "why": "Needs a notification or widget tap that starts an activity from the background.",
+      "look": "Tap a notification whose PendingIntent uses MODE_BACKGROUND_ACTIVITY_START_ALLOWED and check the activity still opens."
+    },
+    {
+      "id": "WID-001", "status": "manual", "min_api": 37,
+      "why": "Needs a home screen widget placed by hand.",
+      "look": "Add the app's widget and check large-bitmap updates still show."
+    },
+    {
+      "id": "BT-001", "status": "manual", "min_api": 37,
+      "why": "Needs a paired Bluetooth Classic device.",
+      "look": "Connect over RFCOMM, switch the other device off, and check the read loop ends."
+    },
+    {
+      "id": "NSC-001", "status": "manual", "min_api": 37,
+      "why": "Needs a server whose certificate isn't in the public CT logs, such as a private CA.",
+      "look": "Point the app at that server and check the TLS connection fails."
+    },
+    {
+      "id": "SDK-002", "status": "not-phone", "why": "Compile SDK only matters at build time. The build step checks it."
+    },
+    {
+      "id": "LS-001", "status": "not-phone", "why": "Large screens only (600dp and wider). Needs a tablet or foldable. The tablet emulator in demo-verify covers it."
+    },
+    {
+      "id": "LS-002", "status": "not-phone", "why": "Large screens only. Needs a tablet or foldable."
+    },
+    {
+      "id": "LS-003", "status": "not-phone", "why": "Large screens only. Needs a tablet or foldable."
+    },
+    {
+      "id": "LS-010", "status": "not-phone", "why": "Large screens only. Needs a tablet or foldable."
+    },
+    {
+      "id": "CC-001", "status": "not-phone", "why": "Content capture has no visible effect. It only shows up in the system's capture service."
+    },
+    {
+      "id": "DCL-001", "status": "not-phone", "why": "Phone-testable in principle, but needs native code in the demo app. Not in this PR."
+    },
+    {
+      "id": "CAP-010", "status": "not-phone", "why": "Phone-testable, but needs a Capacitor or Cordova demo app. Not in this PR."
+    },
+    {
+      "id": "FL-010", "status": "not-phone", "why": "Phone-testable, but needs a Flutter demo app. Not in this PR."
+    },
+    {
+      "id": "FL-011", "status": "not-phone", "why": "Phone-testable, but needs a Flutter demo app. Not in this PR."
+    },
+    {
+      "id": "RN-010", "status": "not-phone", "why": "Phone-testable, but needs a React Native demo app. Not in this PR."
+    },
+    {
+      "id": "RN-011", "status": "not-phone", "why": "Phone-testable, but needs a React Native demo app. Not in this PR."
+    }
+  ]
+}
