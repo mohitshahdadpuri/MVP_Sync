@@ -56,7 +56,7 @@
       "activity": ".InsetsActivity",
       "screenshot": true,
       "check": "Window.setStatusBarColor() does nothing on an edge-to-edge screen.",
-      "look": "Compare the status bar in the three insets screenshots. Before: a dark blue bar above the green title. Bumped: the bar is see-through and the green title runs under it. Fixed: the call is gone and the bar shows the white screen behind it."
+      "look": "Compare the status bar in the three insets screenshots. Before: a dark blue bar above the green title. Bumped: the bar is see-through and the green title runs under it. Fixed: the call is gone and the bar shows the white screen behind it, with a dark clock and icons."
     },
     {
       "id": "E2E-012",

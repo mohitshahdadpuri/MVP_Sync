@@ -37,8 +37,10 @@ mvpsync skill                                     # export the checks as an agen
 `mvpsync fix` only makes edits that need no judgment: raising the target and
 compile SDK where they're written, removing the edge-to-edge opt-out, orientation
 locks, `resizeableActivity="false"` and aspect-ratio limits, deleting single-line
-bar colour calls, and padding activity layouts with `fitsSystemWindows`. Everything
-else is listed as left for review.
+bar colour calls, and padding activity layouts with `fitsSystemWindows`. A layout whose
+root has its own padding gets a wrapper, so it keeps it. When every screen is clearly
+light, it also sets dark bar icons for API 35 and up. Everything else is listed as left
+for review.
 
 The HTML report is for clients: a summary of how many apps are at risk, then each
 app's gaps with severity, the API level they start at, whether they already affect

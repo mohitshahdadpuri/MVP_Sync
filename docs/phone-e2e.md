@@ -85,7 +85,7 @@ The script takes these screenshots, but a person judges them, because the differ
 
 | Check | What changes | What to look for |
 |---|---|---|
-| `E2E-011` | Window.setStatusBarColor() does nothing on an edge-to-edge screen. | Compare the status bar in the three insets screenshots. Before: a dark blue bar above the green title. Bumped: the bar is see-through and the green title runs under it. Fixed: the call is gone and the bar shows the white screen behind it. |
+| `E2E-011` | Window.setStatusBarColor() does nothing on an edge-to-edge screen. | Compare the status bar in the three insets screenshots. Before: a dark blue bar above the green title. Bumped: the bar is see-through and the green title runs under it. Fixed: the call is gone and the bar shows the white screen behind it, with a dark clock and icons. |
 | `E2E-012` | statusBarColor and navigationBarColor in the theme do nothing on an edge-to-edge screen. | Same screenshots as E2E-011. mvpsync fix leaves these theme lines on purpose, for older phones. |
 
 ### Need a person
