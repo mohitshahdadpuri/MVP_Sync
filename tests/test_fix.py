@@ -1,5 +1,8 @@
 import shutil
+import xml.etree.ElementTree as ET
 from pathlib import Path
+
+import pytest
 
 from mvpsync.checks import load_recipes, run_checks
 from mvpsync.cli import main
@@ -108,3 +111,111 @@ def test_cli_fix_writes_summary(tmp_path, capsys):
     out = capsys.readouterr().out
     assert "Fixed     LS-002" in out and "Left for review" in out
     assert "| LS-001 | fixed" in (tmp_path / "s.md").read_text()
+
+
+# ---------------------------------------------------------------- padding and bar icons
+
+LAYOUT = "app/src/main/res/layout/activity_main.xml"
+THEMES = "app/src/main/res/values/themes.xml"
+THEMES_35 = "app/src/main/res/values-v35/themes.xml"
+A = "{http://schemas.android.com/apk/res/android}"
+
+
+def _screen(tmp_path, root_attrs='android:background="@android:color/white"', *, files=None,
+            parent="android:Theme.Material.Light.NoActionBar"):
+    """An app with one activity layout, fixed by E2E-010. Returns (root, result, left ids)."""
+    root = tmp_path / "screen"
+    all_files = {
+        "settings.gradle.kts": 'include(":app")\n',
+        "app/build.gradle.kts": 'plugins { id("com.android.application") }\n'
+                                "android { compileSdk = 37\n defaultConfig { targetSdk = 37 } }\n",
+        "app/src/main/AndroidManifest.xml": '<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n'
+                                            '    <application android:theme="@style/AppTheme" />\n</manifest>\n',
+        "app/src/main/java/Main.java": "class Main { void a() { setContentView(R.layout.activity_main); } }\n",
+        LAYOUT: '<?xml version="1.0" encoding="utf-8"?>\n'
+                '<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"\n'
+                '    android:layout_width="match_parent"\n    android:layout_height="match_parent"\n'
+                f"    {root_attrs}>\n\n    <TextView android:text=\"x\" />\n\n</LinearLayout>\n",
+        THEMES: f'<resources>\n    <style name="AppTheme" parent="{parent}">\n'
+                '        <item name="android:statusBarColor">#1E3A8A</item>\n    </style>\n</resources>\n',
+        **(files or {}),
+    }
+    for rel, text in all_files.items():
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_text(text, encoding="utf-8")
+    results, left, _ = fix_app(_app(root), 37)
+    return root, next(r for r in results if r.id == "E2E-010"), {f.id for f in left}
+
+
+@pytest.mark.parametrize("padding", ['android:padding="24dp"', 'android:paddingStart="8dp"', 'style="@style/Padded"'])
+def test_root_with_padding_is_wrapped(tmp_path, padding):
+    root, result, _ = _screen(tmp_path, f'android:background="@android:color/white"\n    {padding}')
+    assert result.applied
+    outer = ET.parse(root / LAYOUT).getroot()
+    assert outer.tag == "FrameLayout" and outer.get(A + "fitsSystemWindows") == "true"
+    assert outer.get(A + "background") == "@android:color/white"
+    (inner,) = outer
+    assert inner.tag == "LinearLayout" and inner.get(A + "fitsSystemWindows") is None
+    assert inner.get(A + "background") is None and inner.get(A + "layout_width") == "match_parent"
+    assert padding in (root / LAYOUT).read_text() and [c.tag for c in inner] == ["TextView"]
+    assert (root / LAYOUT).read_text().count("xmlns:android") == 1
+
+
+def test_self_closing_root_with_padding_is_wrapped(tmp_path):
+    root, _, _ = _screen(tmp_path, files={LAYOUT:
+        '<ListView xmlns:android="http://schemas.android.com/apk/res/android" android:padding="8dp" />\n'})
+    assert [c.tag for c in ET.parse(root / LAYOUT).getroot()] == ["ListView"]
+
+
+def test_root_without_padding_is_not_wrapped(tmp_path):
+    root, _, _ = _screen(tmp_path)
+    outer = ET.parse(root / LAYOUT).getroot()
+    assert outer.tag == "LinearLayout" and outer.get(A + "fitsSystemWindows") == "true"
+
+
+def test_light_screen_gets_dark_icons_on_api_35_only(tmp_path):
+    root, result, left = _screen(tmp_path)
+    assert "dark bar icons" in result.note and "E2E-010" not in left
+    assert "windowLight" not in (root / THEMES).read_text()
+    style = ET.parse(root / THEMES_35).getroot().find("style")
+    items = {i.get("name"): i.text for i in style}
+    assert style.get("parent") == "android:Theme.Material.Light.NoActionBar"
+    assert items == {"android:statusBarColor": "#1E3A8A", "android:windowLightStatusBar": "true",
+                     "android:windowLightNavigationBar": "true"}
+
+
+def test_opt_out_is_not_copied_to_the_new_theme(tmp_path):
+    root, result, _ = _screen(tmp_path, files={THEMES:
+        '<resources>\n    <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar">\n'
+        '        <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>\n    </style>\n</resources>\n'})
+    assert "windowLightStatusBar" in (root / THEMES_35).read_text()
+    assert "OptOut" not in (root / THEMES_35).read_text()
+
+
+def test_dark_screen_keeps_white_icons(tmp_path):
+    root, result, left = _screen(tmp_path, 'android:background="#1E3A8A"')
+    assert not (root / THEMES_35).exists() and "icon" not in result.note and "E2E-010" not in left
+
+
+@pytest.mark.parametrize("kwargs", [
+    {"root_attrs": 'android:background="?attr/colorSurface"'},
+    {"root_attrs": 'android:background="#80FFFFFF"'},
+    {"parent": "Theme.Material3.DayNight.NoActionBar"},
+    {"parent": "android:Theme.Material.Light"},  # its action bar sits behind the status bar
+    {"files": {"app/src/main/res/values-night/colors.xml": "<resources />"}},
+])
+def test_unclear_background_is_left_for_review(tmp_path, kwargs):
+    root, result, left = _screen(tmp_path, **kwargs)
+    assert result.applied and "left for review" in result.note and "E2E-010" in left
+    assert not (root / THEMES_35).exists()
+
+
+def test_phone_cases_app_keeps_margins_and_shows_icons(tmp_path):
+    root = tmp_path / "phone"
+    shutil.copytree(REPO / "demo-apps" / "phone-cases", root)
+    fix_app(_app(root), 37)
+    res = root / "app/src/main/res"
+    assert ET.parse(res / "layout/activity_text.xml").getroot().tag == "FrameLayout"
+    assert ET.parse(res / "layout/activity_insets.xml").getroot().tag == "LinearLayout"
+    assert "windowLightStatusBar" in (res / "values-v35/themes.xml").read_text()
+    assert "windowLightStatusBar" not in (res / "values/themes.xml").read_text()

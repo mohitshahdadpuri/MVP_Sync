@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- NET-001: reach the Wi-Fi router. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- CP2-001: the E2E script grants this to the demo app only. -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+
+    <application
+        android:allowBackup="false"
+        android:label="@string/app_name"
+        android:theme="@style/AppTheme">
+
+        <!-- E2E-010, E2E-011, E2E-012, E2E-020 -->
+        <activity
+            android:name=".InsetsActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- E2E-013 -->
+        <activity android:name=".CutoutActivity" android:exported="true" />
+        <!-- PB-001 -->
+        <activity android:name=".BackActivity" android:exported="true" />
+        <!-- PB-002 -->
+        <activity android:name=".KeyBackActivity" android:exported="true" />
+        <!-- PB-003: the temporary opt-out, which API 36 and 37 still honour. -->
+        <activity
+            android:name=".OptOutBackActivity"
+            android:enableOnBackInvokedCallback="false"
+            android:exported="true"
+            tools:targetApi="33" />
+        <!-- TXT-001 -->
+        <activity android:name=".TextHeightActivity" android:exported="true" />
+        <!-- MQ-001, REF-001 -->
+        <activity android:name=".ReflectionActivity" android:exported="true" />
+        <!-- NET-001 -->
+        <activity android:name=".LocalNetworkActivity" android:exported="true" />
+        <!-- AUD-001 -->
+        <activity android:name=".AudioActivity" android:exported="true" />
+        <!-- CP2-001 -->
+        <activity android:name=".ContactsActivity" android:exported="true" />
+    </application>
+
+</manifest>

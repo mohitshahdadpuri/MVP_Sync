@@ -1,0 +1,134 @@
+name: phone-e2e
+
+# Builds demo-apps/phone-cases three ways (before, SDK bump only, after
+# `mvpsync fix`), then runs scripts/e2e/run-phone-e2e.ps1 against an API 37
+# phone emulator. The phone-e2e-apks artifact is what you run on a real phone.
+on:
+  pull_request:
+    paths:
+      - "demo-apps/phone-cases/**"
+      - "scripts/e2e/**"
+      - "src/mvpsync/**"
+      - ".github/workflows/phone-e2e.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  API_LEVEL: "37"
+  GRADLE_VERSION: "9.7.1"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -e .
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: ${{ env.GRADLE_VERSION }}
+
+      - name: Check the script parses
+        shell: pwsh
+        run: |
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile("scripts/e2e/run-phone-e2e.ps1", [ref]$null, [ref]$errors) | Out-Null
+          if ($errors) { $errors | ForEach-Object { Write-Host $_ }; exit 1 }
+
+      - name: Prepare before, bumped and fixed copies
+        run: |
+          mkdir -p work apks logs
+          for v in before bumped fixed; do cp -r demo-apps/phone-cases "work/$v"; done
+          mvpsync fix work/bumped --only SDK-001,SDK-002 --target-sdk "$API_LEVEL"
+          mvpsync fix work/fixed --target-sdk "$API_LEVEL"
+          diff -ru demo-apps/phone-cases work/fixed || true
+
+      - name: Build and lint each copy
+        run: |
+          for v in before bumped fixed; do
+            set +e
+            # Maven Central sometimes answers 429, so retry the first build.
+            for try in 1 2 3; do
+              gradle -p "work/$v" --no-daemon --console=plain assembleDebug > "logs/build-$v.log" 2>&1; b=$?
+              [ $b -eq 0 ] && break
+              grep -q "status code 429" "logs/build-$v.log" || break
+              sleep 30
+            done
+            gradle -p "work/$v" --no-daemon --console=plain lintDebug > "logs/lint-$v.log" 2>&1; l=$?
+            set -e
+            echo "$v build=$b lint=$l" | tee -a logs/results.txt
+            [ $b -eq 0 ] || tail -n 40 "logs/build-$v.log"
+            [ $l -eq 0 ] || tail -n 40 "logs/lint-$v.log"
+            cp "work/$v/app/build/outputs/apk/debug/app-debug.apk" "apks/$v.apk" || true
+          done
+          test "$(grep -c 'build=0 lint=0' logs/results.txt)" -eq 3
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phone-e2e-apks
+          path: apks
+
+  emulator:
+    needs: build
+    runs-on: ubuntu-latest
+    env:
+      ANDROID_AVD_HOME: /home/runner/.android/avd
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: phone-e2e-apks
+          path: apks
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install the emulator and a system image
+        run: |
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          AVDM="$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" --list 2>/dev/null | awk '{print $1}' | grep -E "^system-images;android-${API_LEVEL}(\.[0-9]+)?;" | sort -u | tee images.txt
+          IMG=$(grep -E ";google_apis;x86_64$" images.txt | head -1)
+          [ -n "$IMG" ] || IMG=$(grep -E ";x86_64$" images.txt | head -1)
+          echo "Using $IMG"
+          test -n "$IMG"
+          "$SDKM" --install emulator platform-tools "$IMG" > /dev/null
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$AVDM" create avd -n phone -k "$IMG" -d pixel_7 --force
+      - name: Boot the emulator
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          emulator -avd phone -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot > emulator.log 2>&1 &
+          timeout 900 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 5; done' || { tail -50 emulator.log; exit 1; }
+          for s in window_animation_scale transition_animation_scale animator_duration_scale; do
+            adb shell settings put global "$s" 0
+          done
+          adb shell input keyevent KEYCODE_MENU || true
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+      - name: Run the phone E2E script
+        shell: pwsh
+        run: |
+          ./scripts/e2e/run-phone-e2e.ps1 -ApkDir apks -OutDir out -NoPrompt
+      - name: Show the report
+        if: always()
+        run: |
+          cat out/report.md || true
+          cat out/report.md >> "$GITHUB_STEP_SUMMARY" || true
+          echo
+          cat out/results.json || true
+          ls -la out/screenshots || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phone-e2e-emulator-report
+          path: out

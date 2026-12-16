@@ -19,6 +19,7 @@ MVP 1 is being built in steps, one pull request each:
 5. Accuracy run on public open-source apps ([results](docs/accuracy/README.md))
 6. Recipes packaged as an agent skill for Claude Code, Codex and Gemini CLI ([how to use it](docs/agent-skill.md))
 7. One verified fix on a demo app: `mvpsync fix`, built, linted and screenshotted in CI ([demo](demo-apps/notes-xml))
+8. Phone E2E checks for Android 17 phones: a demo app with one screen per check and an adb PowerShell script ([how to run it](docs/phone-e2e.md))
 
 ## Usage
 
@@ -36,8 +37,10 @@ mvpsync skill                                     # export the checks as an agen
 `mvpsync fix` only makes edits that need no judgment: raising the target and
 compile SDK where they're written, removing the edge-to-edge opt-out, orientation
 locks, `resizeableActivity="false"` and aspect-ratio limits, deleting single-line
-bar colour calls, and padding activity layouts with `fitsSystemWindows`. Everything
-else is listed as left for review.
+bar colour calls, and padding activity layouts with `fitsSystemWindows`. A layout whose
+root has its own padding gets a wrapper, so it keeps it. When every screen is clearly
+light, it also sets dark bar icons for API 35 and up. Everything else is listed as left
+for review.
 
 The HTML report is for clients: a summary of how many apps are at risk, then each
 app's gaps with severity, the API level they start at, whether they already affect

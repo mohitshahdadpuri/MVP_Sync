@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Phone cases</string>
+    <string name="insets_title">Edge-to-edge check</string>
+    <string name="add_item">Add item</string>
+    <string name="item">Item %1$d</string>
+    <string name="cutout_label">This row should stay clear of the camera cutout</string>
+    <string name="press_back">Press Back. The app should catch it.</string>
+    <string name="burmese_sample">မြန်မာစာ ကျွန်ုပ်တို့</string>
+    <string name="running">Running the check. Results go to logcat.</string>
+</resources>
