@@ -36,6 +36,8 @@ AUTOFIX = ("yes", "partial", "no")
 CONFIDENCE = ("certain", "review")
 KINDS = {"target_below", "compile_below", "manifest_attr", "manifest", "code", "native",
          "resource", "layout", "xml", "wrapper", "package", "absent"}
+CODE_SUFFIXES = {".kt", ".java", ".c", ".cc", ".cpp", ".h", ".hpp", ".js", ".jsx", ".ts", ".tsx", ".dart"}
+COMMENT_OR_IMPORT = re.compile(r"^(?:import\s|package\s|//|/\*|\*|#include)")
 WRAPPER_SUFFIXES = (".js", ".jsx", ".ts", ".tsx", ".dart", ".css", ".scss", ".html", ".vue")
 
 
@@ -179,8 +181,11 @@ def _regex_hits(files: AppFiles, kind: str, pattern: str, suffixes: list[str] | 
         if suffixes and not path.name.endswith(tuple(suffixes)):
             continue
         text = files.read(path)
+        is_code = path.suffix in CODE_SUFFIXES
         for m in rx.finditer(text):
             line, snip = _snippet(text, m.start())
+            if is_code and COMMENT_OR_IMPORT.match(snip):
+                continue
             out.append(Location(files.app.rel(path), line, snip))
             if len(out) >= limit:
                 return out

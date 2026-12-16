@@ -49,14 +49,22 @@ def cmd_scan(args: argparse.Namespace) -> int:
         print(f"Found {len(projects)} Android project(s); checking against API {args.target_sdk}:\n")
     recipes = load_recipes()
     results = []
+    skipped = []
     for project in projects:
-        app = detect_app(project)
+        app = detect_app(project, project.display_name(args.portfolio))
+        if not app.app_modules:
+            # A library or plugin build (e.g. a native helper) ships no app of its own.
+            skipped.append({"name": app.name, "reason": "no app module found (library or plugin build)"})
+            continue
         findings = run_checks(app, args.target_sdk, recipes)
         results.append(AppResult(app, findings))
         if not args.quiet:
             print(format_app(app, args.target_sdk))
             print(format_findings(findings))
-    report = build_report(results, args.target_sdk, args.portfolio)
+    if skipped and not args.quiet:
+        names = ", ".join(s["name"] for s in skipped)
+        print(f"Skipped {len(skipped)} build(s) with no app module: {names}\n")
+    report = build_report(results, args.target_sdk, args.portfolio, skipped)
     r = report["summary"]["readiness"]
     print(f"Summary: {r['at-risk']} at risk, {r['needs-work']} need work, "
           f"{r['minor']} minor fixes, {r['bump-only']} version bump only, {r['ready']} ready.")

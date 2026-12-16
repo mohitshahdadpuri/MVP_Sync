@@ -16,7 +16,7 @@ MVP 1 is being built in steps, one pull request each:
 2. App detection: build files, manifest, app type and SDK levels
 3. Gap checks for API 35, 36 and 37, written as recipes
 4. Portfolio report in HTML and JSON
-5. Accuracy run on public open-source apps
+5. Accuracy run on public open-source apps ([results](docs/accuracy/README.md))
 6. Recipes packaged as an agent skill (Claude Code, Codex, Gemini)
 7. One verified fix pull request on a demo app
 
