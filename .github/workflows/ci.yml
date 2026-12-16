@@ -22,4 +22,10 @@ jobs:
       - run: pip install -e ".[dev]"
       - run: pytest -q
       - name: Smoke-test the CLI on the fixture portfolio
-        run: mvpsync scan tests/fixtures/portfolio
+        run: mvpsync scan tests/fixtures/portfolio --out reports
+      - name: Upload the sample report
+        if: matrix.python-version == '3.13'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sample-report
+          path: reports/

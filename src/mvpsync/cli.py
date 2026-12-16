@@ -9,6 +9,7 @@ from pathlib import Path
 from mvpsync import DEFAULT_REQUIRED_TARGET_SDK, __version__
 from mvpsync.checks import load_recipes, run_checks
 from mvpsync.detect import detect_app
+from mvpsync.report import AppResult, build_report, write_html, write_json
 from mvpsync.portfolio import discover_projects
 
 
@@ -30,6 +31,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     scan.add_argument("--max-depth", type=int, default=4,
                       help="how deep to look for projects inside the portfolio")
+    scan.add_argument("--out", type=Path, default=None,
+                      help="write report.json and report.html into this folder")
+    scan.add_argument("--quiet", action="store_true", help="only print the summary line")
     return parser
 
 
@@ -41,13 +45,26 @@ def cmd_scan(args: argparse.Namespace) -> int:
     if not projects:
         print("No Android projects found.")
         return 1
-    print(f"Found {len(projects)} Android project(s); checking against API {args.target_sdk}:\n")
+    if not args.quiet:
+        print(f"Found {len(projects)} Android project(s); checking against API {args.target_sdk}:\n")
     recipes = load_recipes()
+    results = []
     for project in projects:
         app = detect_app(project)
         findings = run_checks(app, args.target_sdk, recipes)
-        print(format_app(app, args.target_sdk))
-        print(format_findings(findings))
+        results.append(AppResult(app, findings))
+        if not args.quiet:
+            print(format_app(app, args.target_sdk))
+            print(format_findings(findings))
+    report = build_report(results, args.target_sdk, args.portfolio)
+    r = report["summary"]["readiness"]
+    print(f"Summary: {r['at-risk']} at risk, {r['needs-work']} need work, "
+          f"{r['minor']} minor fixes, {r['bump-only']} version bump only, {r['ready']} ready.")
+    if args.out:
+        args.out.mkdir(parents=True, exist_ok=True)
+        write_json(report, args.out / "report.json")
+        write_html(report, args.out / "report.html")
+        print(f"Wrote {args.out / 'report.html'} and {args.out / 'report.json'}")
     return 0
 
 
