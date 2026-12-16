@@ -19,6 +19,7 @@ MVP 1 is being built in steps, one pull request each:
 5. Accuracy run on public open-source apps ([results](docs/accuracy/README.md))
 6. Recipes packaged as an agent skill for Claude Code, Codex and Gemini CLI ([how to use it](docs/agent-skill.md))
 7. One verified fix on a demo app: `mvpsync fix`, built, linted and screenshotted in CI ([demo](demo-apps/notes-xml))
+8. Phone E2E checks for Android 17 phones: a demo app with one screen per check and an adb PowerShell script ([how to run it](docs/phone-e2e.md))
 
 ## Usage
 

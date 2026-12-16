@@ -17,6 +17,8 @@ android {
     lint {
         abortOnError = true
         checkReleaseBuilds = false
+        textReport = true
+        textOutput = file("stdout")
         // Each screen is a deliberate example of something API 37 breaks,
         // such as reflection on hidden fields, so these lint checks would
         // only report the test cases themselves.
@@ -27,6 +29,7 @@ android {
             "DiscouragedApi",
             "SourceLockedOrientationActivity",
             "ExportedActivity",
+            "GestureBackNavigation",
         )
     }
 }

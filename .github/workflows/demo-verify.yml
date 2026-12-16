@@ -5,7 +5,7 @@ name: demo-verify
 on:
   pull_request:
     paths:
-      - "demo-apps/**"
+      - "demo-apps/notes-xml/**"
       - "src/mvpsync/**"
       - "scripts/demo_*"
       - ".github/workflows/demo-verify.yml"

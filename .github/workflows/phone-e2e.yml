@@ -55,7 +55,13 @@ jobs:
         run: |
           for v in before bumped fixed; do
             set +e
-            gradle -p "work/$v" --no-daemon --console=plain assembleDebug > "logs/build-$v.log" 2>&1; b=$?
+            # Maven Central sometimes answers 429, so retry the first build.
+            for try in 1 2 3; do
+              gradle -p "work/$v" --no-daemon --console=plain assembleDebug > "logs/build-$v.log" 2>&1; b=$?
+              [ $b -eq 0 ] && break
+              grep -q "status code 429" "logs/build-$v.log" || break
+              sleep 30
+            done
             gradle -p "work/$v" --no-daemon --console=plain lintDebug > "logs/lint-$v.log" 2>&1; l=$?
             set -e
             echo "$v build=$b lint=$l" | tee -a logs/results.txt
