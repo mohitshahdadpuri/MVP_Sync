@@ -1,0 +1,13 @@
+id = "PB-001"
+title = "onBackPressed() is no longer called"
+introduced_in = 36
+severity = "high"
+autofix = "no"
+summary = "With predictive back on by default for API 36, the system stops calling onBackPressed(), so custom back handling silently stops working."
+fix = "Move the logic to an OnBackPressedCallback (AndroidX) or OnBackInvokedCallback. android:enableOnBackInvokedCallback=\"false\" is only a temporary opt-out."
+docs = ["https://developer.android.com/about/versions/16/behavior-changes-16#predictive-back",
+        "https://developer.android.com/guide/navigation/custom-back/predictive-back-gesture"]
+
+[[match]]
+kind = "code"
+pattern = '\bfun\s+onBackPressed\s*\(|\bvoid\s+onBackPressed\s*\('

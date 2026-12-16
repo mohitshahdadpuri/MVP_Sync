@@ -1,0 +1,11 @@
+id = "SDK-001"
+title = "Target SDK is below the required level"
+introduced_in = 0
+severity = "high"
+autofix = "yes"
+summary = "Google Play rejects app updates whose target SDK is below the yearly requirement."
+fix = "Raise targetSdk to the required level, then work through the behaviour-change findings below, which only take effect once the target is raised."
+docs = ["https://developer.android.com/google/play/requirements/target-sdk"]
+
+[[match]]
+kind = "target_below"

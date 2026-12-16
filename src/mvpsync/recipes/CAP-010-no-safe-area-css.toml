@@ -1,0 +1,15 @@
+id = "CAP-010"
+title = "No safe-area insets in the web content"
+introduced_in = 35
+severity = "medium"
+autofix = "partial"
+confidence = "review"
+app_types = ["capacitor", "cordova"]
+summary = "From API 35 the WebView is drawn edge-to-edge, so web content without safe-area padding slides under the system bars."
+fix = "Pad the page with env(safe-area-inset-top) and friends, and add viewport-fit=cover to the viewport meta tag."
+docs = ["https://developer.mozilla.org/docs/Web/CSS/env"]
+
+[[match]]
+kind = "absent"
+in = ["wrapper"]
+patterns = ['safe-area-inset', 'SafeArea', 'ion-safe-area']

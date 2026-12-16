@@ -1,0 +1,12 @@
+id = "CC-001"
+title = "setContentCaptureEnabled(false) no longer works"
+introduced_in = 37
+severity = "medium"
+autofix = "partial"
+summary = "For API 37, ContentCaptureManager.setContentCaptureEnabled(false) no longer disables content capture."
+fix = "Set WindowManager.LayoutParams.FLAG_SECURE on the windows that must stay private."
+docs = ["https://developer.android.com/about/versions/17/behavior-changes-17"]
+
+[[match]]
+kind = "code"
+pattern = 'setContentCaptureEnabled\s*\(\s*false|isContentCaptureEnabled\s*=\s*false'

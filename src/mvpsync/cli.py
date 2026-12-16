@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 from mvpsync import DEFAULT_REQUIRED_TARGET_SDK, __version__
+from mvpsync.checks import load_recipes, run_checks
 from mvpsync.detect import detect_app
 from mvpsync.portfolio import discover_projects
 
@@ -18,6 +19,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--version", action="version", version=f"mvpsync {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
+
+    sub.add_parser("recipes", help="list the checks and the API level each applies from")
 
     scan = sub.add_parser("scan", help="scan a folder of Android apps")
     scan.add_argument("portfolio", type=Path, help="one app, or a folder holding many")
@@ -39,10 +42,36 @@ def cmd_scan(args: argparse.Namespace) -> int:
         print("No Android projects found.")
         return 1
     print(f"Found {len(projects)} Android project(s); checking against API {args.target_sdk}:\n")
+    recipes = load_recipes()
     for project in projects:
         app = detect_app(project)
+        findings = run_checks(app, args.target_sdk, recipes)
         print(format_app(app, args.target_sdk))
+        print(format_findings(findings))
     return 0
+
+
+STATUS_TEXT = {"live": "affects users now", "upcoming": "when you raise the target",
+               "unknown": "target unknown"}
+
+
+def format_findings(findings) -> str:
+    if not findings:
+        return "  No gaps found.\n"
+    lines = [f"  {len(findings)} gap(s):"]
+    for f in findings:
+        r = f.recipe
+        review = ", review" if r.confidence == "review" else ""
+        lines.append(f"  [{r.severity.upper():6}] {r.id} {r.title}"
+                     f"  (API {r.introduced_in or 'any'}, {STATUS_TEXT[f.status]}, autofix: {r.autofix}{review})")
+        if f.detail:
+            lines.append(f"           {f.detail}")
+        for loc in f.locations[:3]:
+            where = f"{loc.file}:{loc.line}" if loc.line else loc.file
+            lines.append(f"           {where}  {loc.snippet}")
+        if len(f.locations) > 3:
+            lines.append(f"           ... and {len(f.locations) - 3} more")
+    return "\n".join(lines) + "\n"
 
 
 def format_sdk(value) -> str:
@@ -74,6 +103,10 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.command == "scan":
         return cmd_scan(args)
+    if args.command == "recipes":
+        for r in sorted(load_recipes(), key=lambda r: (r.introduced_in, r.id)):
+            print(f"{r.id:8} API {r.introduced_in or 'any':<3} {r.severity:6} autofix:{r.autofix:7} {r.title}")
+        return 0
     return 2  # pragma: no cover - argparse enforces the choices
 
 

@@ -1,0 +1,19 @@
+id = "E2E-010"
+title = "No edge-to-edge or window insets handling found"
+introduced_in = 35
+severity = "high"
+autofix = "partial"
+confidence = "review"
+app_types = ["xml-views", "compose", "compose+views", "webview", "unknown"]
+summary = "From API 35 every screen is drawn edge-to-edge, so content without insets handling slides under the status and navigation bars."
+fix = "Call enableEdgeToEdge() and pad content with window insets (ViewCompat.setOnApplyWindowInsetsListener for views, Scaffold or windowInsetsPadding for Compose). For simple screens, android:fitsSystemWindows=\"true\" on the root view is a quick fix."
+docs = ["https://developer.android.com/develop/ui/views/layout/edge-to-edge",
+        "https://developer.android.com/develop/ui/compose/layouts/insets"]
+
+[[match]]
+kind = "absent"
+in = ["code", "layout", "resource"]
+patterns = ['enableEdgeToEdge', 'setDecorFitsSystemWindows', 'setOnApplyWindowInsetsListener',
+            'WindowInsetsCompat', 'WindowInsets\b', 'fitsSystemWindows', 'windowInsetsPadding',
+            'safeDrawing', 'systemBarsPadding', 'statusBarsPadding', 'navigationBarsPadding',
+            '\bScaffold\s*\(', 'imePadding', 'consumeWindowInsets', 'safeContent']

@@ -1,0 +1,21 @@
+id = "SMS-001"
+title = "One-time codes in SMS are held back for 3 hours"
+introduced_in = 37
+severity = "high"
+autofix = "no"
+summary = "For apps targeting API 37, standard SMS messages containing a one-time code reach the app only after three hours. The SMS_RECEIVED broadcast is withheld and SMS provider queries are filtered."
+fix = "Switch code reading to the SMS Retriever API or SMS User Consent API."
+docs = ["https://developer.android.com/about/versions/17/behavior-changes-17",
+        "https://developer.android.com/identity/sms-retriever"]
+
+[[match]]
+kind = "code"
+pattern = 'SMS_RECEIVED_ACTION|android\.provider\.Telephony\.SMS_RECEIVED|Telephony\.Sms\b'
+
+[[match]]
+kind = "manifest"
+pattern = 'android\.permission\.(?:RECEIVE_SMS|READ_SMS)|android\.provider\.Telephony\.SMS_RECEIVED'
+
+[[unless]]
+kind = "code"
+pattern = 'SmsRetriever'

@@ -1,0 +1,13 @@
+id = "CP2-001"
+title = "Contacts data view drops account columns"
+introduced_in = 37
+severity = "medium"
+autofix = "no"
+confidence = "review"
+summary = "For API 37 the Contacts data view no longer returns ACCOUNT_NAME, ACCOUNT_TYPE or ACCOUNT_TYPE_AND_DATA_SET, and queries without READ_CONTACTS get strict SQL checks."
+fix = "Read the account columns from ContactsContract.RawContacts by joining on RAW_CONTACT_ID."
+docs = ["https://developer.android.com/about/versions/17/behavior-changes-17"]
+
+[[match]]
+kind = "code"
+pattern = 'ACCOUNT_TYPE_AND_DATA_SET|ContactsContract\.Data[^\n]{0,200}ACCOUNT_(?:NAME|TYPE)\b'

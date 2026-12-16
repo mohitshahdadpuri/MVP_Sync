@@ -1,0 +1,17 @@
+id = "AUD-001"
+title = "Background audio needs a foreground service"
+introduced_in = 37
+severity = "medium"
+autofix = "no"
+confidence = "review"
+summary = "For apps targeting API 37, playing audio, requesting audio focus or changing volume from the background requires a running foreground service."
+fix = "Play background audio from a mediaPlayback foreground service (Media3 MediaSessionService does this), or stop playback when the app leaves the foreground."
+docs = ["https://developer.android.com/about/versions/17/behavior-changes-17"]
+
+[[match]]
+kind = "code"
+pattern = '\bMediaPlayer\b|\bExoPlayer\b|\bAudioTrack\b|requestAudioFocus|AudioFocusRequest|setStreamVolume|adjustStreamVolume'
+
+[[unless]]
+kind = "manifest"
+pattern = 'foregroundServiceType="[^"]*mediaPlayback'

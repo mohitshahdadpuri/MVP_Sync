@@ -1,0 +1,12 @@
+id = "FGS-001"
+title = "dataSync foreground service has a 6-hour daily limit"
+introduced_in = 35
+severity = "medium"
+autofix = "no"
+summary = "From API 35 a dataSync foreground service may run for about 6 hours in each 24, then the system calls Service.onTimeout() and the app must stop it."
+fix = "Implement Service.onTimeout(int, int) and stop the service there. Move long transfers to WorkManager or the user-initiated data transfer API."
+docs = ["https://developer.android.com/about/versions/15/behavior-changes-15#datasync-timeout"]
+
+[[match]]
+kind = "manifest"
+pattern = 'foregroundServiceType="[^"]*dataSync'

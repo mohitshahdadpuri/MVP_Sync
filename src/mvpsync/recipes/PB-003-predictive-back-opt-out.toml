@@ -1,0 +1,14 @@
+id = "PB-003"
+title = "Predictive back is switched off in the manifest"
+introduced_in = 36
+severity = "low"
+autofix = "no"
+summary = "android:enableOnBackInvokedCallback=\"false\" is a temporary opt-out from predictive back. Plan to migrate before it is removed."
+fix = "Migrate back handling to the new APIs, then remove the attribute."
+docs = ["https://developer.android.com/about/versions/16/behavior-changes-16#predictive-back"]
+
+[[match]]
+kind = "manifest_attr"
+element = ["application", "activity"]
+attr = "enableOnBackInvokedCallback"
+values = ["false"]

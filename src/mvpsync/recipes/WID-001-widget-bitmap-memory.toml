@@ -1,0 +1,18 @@
+id = "WID-001"
+title = "Home screen widget updates with large bitmaps are rejected"
+introduced_in = 37
+severity = "medium"
+autofix = "no"
+confidence = "review"
+combine = "all"
+summary = "For API 37, widget updates whose bitmaps exceed the memory budget throw IllegalArgumentException instead of logging a warning."
+fix = "Size bitmaps to the widget's bounds, decode with inSampleSize or RGB_565, or use content URIs."
+docs = ["https://developer.android.com/about/versions/17/behavior-changes-17"]
+
+[[match]]
+kind = "code"
+pattern = '\b(?:partiallyU|u)pdateAppWidget\s*\(|GlanceAppWidget'
+
+[[match]]
+kind = "code"
+pattern = 'setImageViewBitmap\s*\(|Icon\.createWith(?:Adaptive)?Bitmap\s*\(|ImageProvider\s*\(\s*bitmap'

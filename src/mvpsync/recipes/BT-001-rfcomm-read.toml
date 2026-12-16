@@ -1,0 +1,13 @@
+id = "BT-001"
+title = "RFCOMM socket reads return -1 on disconnect"
+introduced_in = 37
+severity = "low"
+autofix = "no"
+confidence = "review"
+summary = "For API 37, read() on an RFCOMM BluetoothSocket stream returns -1 when the link drops. Loops that only exit on IOException may spin forever."
+fix = "Check for -1 in every read loop and close the socket when it appears."
+docs = ["https://developer.android.com/about/versions/17/behavior-changes-17"]
+
+[[match]]
+kind = "code"
+pattern = 'create(?:Insecure)?RfcommSocketToServiceRecord|listenUsing(?:Insecure)?RfcommWithServiceRecord'

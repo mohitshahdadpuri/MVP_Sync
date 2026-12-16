@@ -1,0 +1,20 @@
+id = "TXT-001"
+title = "elegantTextHeight is ignored"
+introduced_in = 36
+severity = "low"
+autofix = "no"
+summary = "elegantTextHeight is deprecated and ignored for apps targeting API 36, which can change line heights for some scripts."
+fix = "Remove the setting and check text in Arabic, Thai, Tamil and the other affected scripts."
+docs = ["https://developer.android.com/about/versions/16/behavior-changes-16#elegant-font"]
+
+[[match]]
+kind = "code"
+pattern = '\b(?:setElegantTextHeight\s*\(|elegantTextHeight\s*=)'
+
+[[match]]
+kind = "resource"
+pattern = 'elegantTextHeight'
+
+[[match]]
+kind = "layout"
+pattern = 'android:elegantTextHeight'

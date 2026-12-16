@@ -1,0 +1,15 @@
+id = "FL-010"
+title = "No safe-area handling in the Flutter code"
+introduced_in = 35
+severity = "medium"
+autofix = "partial"
+confidence = "review"
+app_types = ["flutter"]
+summary = "From API 35 Flutter apps are drawn edge-to-edge, so screens without SafeArea or AppBar padding slide under the system bars."
+fix = "Wrap screen bodies in SafeArea, or use MediaQuery.paddingOf(context) for custom layouts."
+docs = ["https://docs.flutter.dev/release/breaking-changes/default-systemuimode-edge-to-edge"]
+
+[[match]]
+kind = "absent"
+in = ["wrapper"]
+patterns = ['SafeArea\s*\(', 'MediaQuery\.(?:of\(context\)\.)?(?:padding|viewPadding)', 'paddingOf\(', 'viewPaddingOf\(', '\bAppBar\s*\(', 'SliverAppBar\s*\(']
