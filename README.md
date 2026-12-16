@@ -18,7 +18,7 @@ MVP 1 is being built in steps, one pull request each:
 4. Portfolio report in HTML and JSON
 5. Accuracy run on public open-source apps ([results](docs/accuracy/README.md))
 6. Recipes packaged as an agent skill for Claude Code, Codex and Gemini CLI ([how to use it](docs/agent-skill.md))
-7. One verified fix pull request on a demo app
+7. One verified fix on a demo app: `mvpsync fix`, built, linted and screenshotted in CI ([demo](demo-apps/notes-xml))
 
 ## Usage
 
@@ -28,7 +28,16 @@ mvpsync scan path/to/portfolio            # one app, or a folder of many
 mvpsync scan path/to/portfolio --target-sdk 36   # default is 37
 mvpsync scan path/to/portfolio --out reports      # writes report.html and report.json
 mvpsync recipes                                   # list every check
+mvpsync fix path/to/app --dry-run                 # show the safe fixes it would make
+mvpsync fix path/to/app --summary fixes.md        # make them and write a summary
+mvpsync skill                                     # export the checks as an agent skill
 ```
+
+`mvpsync fix` only makes edits that need no judgment: raising the target and
+compile SDK where they're written, removing the edge-to-edge opt-out, orientation
+locks, `resizeableActivity="false"` and aspect-ratio limits, deleting single-line
+bar colour calls, and padding activity layouts with `fitsSystemWindows`. Everything
+else is listed as left for review.
 
 The HTML report is for clients: a summary of how many apps are at risk, then each
 app's gaps with severity, the API level they start at, whether they already affect

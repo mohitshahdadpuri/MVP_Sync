@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Notes</string>
+    <string name="add_note">Add note</string>
+    <string name="sample_note">Note %1$d: groceries, calls and ideas</string>
+    <string name="new_note">New note %1$d</string>
+</resources>

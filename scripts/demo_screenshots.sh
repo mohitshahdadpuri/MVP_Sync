@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Install each build of the demo app on the running emulator and screenshot it.
+#   scripts/demo_screenshots.sh <folder with before.apk, bumped.apk, fixed.apk> <output folder>
+set -euo pipefail
+apks="$1"
+out="$2"
+pkg=com.example.notes
+mkdir -p "$out"
+
+adb wait-for-device
+until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; do sleep 2; done
+adb shell input keyevent 82 || true   # wake and unlock
+
+for v in before bumped fixed; do
+  adb uninstall "$pkg" >/dev/null 2>&1 || true
+  adb install -r "$apks/$v.apk"
+  adb shell am start -W -n "$pkg/.MainActivity"
+  sleep 5
+  adb exec-out screencap -p > "$out/$v.png"
+  adb shell am force-stop "$pkg"
+done
+
+{
+  echo "api_level=$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
+  echo "device=$(adb shell getprop ro.product.model | tr -d '\r')"
+  adb shell wm size | tr -d '\r'
+  adb shell wm density | tr -d '\r'
+} > "$out/device.txt"
+cat "$out/device.txt"
