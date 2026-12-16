@@ -14,7 +14,7 @@ token=<run token> case=<recipe id> result=<outcome> detail=<extra>
 | `TextHeightActivity` | TXT-001 |
 | `ReflectionActivity` | MQ-001, REF-001 |
 | `LocalNetworkActivity` | NET-001 |
-| `AudioActivity` | AUD-001 |
+| `AudioActivity` | AUD-001 (hand check only, see the docs) |
 | `ContactsActivity` | CP2-001 |
 
 It targets API 35 as written. [`scripts/e2e/run-phone-e2e.ps1`](../../scripts/e2e/run-phone-e2e.ps1) builds it three ways and compares them; see [docs/phone-e2e.md](../../docs/phone-e2e.md).

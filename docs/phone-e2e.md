@@ -60,7 +60,7 @@ It runs in Windows PowerShell 5.1 and in PowerShell 7, and on macOS or Linux wit
 
 ## The 35 checks
 
-13 are automated, 2 are judged from the screenshots, 8 need a person, and 12 can't be tested on a phone. The list lives in [`scripts/e2e/cases.json`](../scripts/e2e/cases.json), and `tests/test_phone_cases.py` fails if a recipe is added without a case.
+12 are automated, 2 are judged from the screenshots, 9 need a person, and 12 can't be tested on a phone. The list lives in [`scripts/e2e/cases.json`](../scripts/e2e/cases.json), and `tests/test_phone_cases.py` fails if a recipe is added without a case.
 
 ### Automated
 
@@ -77,7 +77,6 @@ It runs in Windows PowerShell 5.1 and in PowerShell 7, and on macOS or Linux wit
 | `MQ-001` | Reflection on MessageQueue.mMessages stops working with the new MessageQueue. | Logcat only. On the old queue the hack reads the pending message list. On the new one the field is still there but stays empty, so the hack silently reads nothing. |
 | `REF-001` | Writing a static final field by reflection throws. | Logcat only. |
 | `NET-001` | Connections to the Wi-Fi router fail without ACCESS_LOCAL_NETWORK. | Needs the phone on Wi-Fi. Before: the router answers or refuses at once. Bumped: the connection is blocked or never answered. |
-| `AUD-001` | Audio focus requests from the background are refused without a foreground service. | The script presses Home, then the app asks for focus. No sound plays. |
 | `CP2-001` | The contacts Data view no longer has the account columns. | Only checks whether the column exists. No contact is read. |
 
 ### From the screenshots
@@ -91,10 +90,11 @@ The script takes these screenshots, but a person judges them, because the differ
 
 ### Need a person
 
-These can be seen on a phone, but need something the script can't or shouldn't do. The demo app has no screens for them.
+These can be seen on a phone, but need something the script can't or shouldn't do. Only AUD-001 has a screen in the demo app.
 
 | Check | Why it isn't automated | How to check it by hand |
 |---|---|---|
+| `AUD-001` | On the API 37 emulator the target SDK made no difference: a background focus request was granted for every build after 3 seconds and refused for every build after 10. The demo app keeps its AudioActivity for a hand check. | Play audio from the app (or a build of your own app), press Home, start playback again from a notification or timer, and compare the before and bumped builds. |
 | `SMS-001` | Needs a real SMS with a one-time code, sent from another phone. | Install an app that reads SMS codes, send yourself a code, and check it is held back. |
 | `FGS-001` | The limit is 6 hours. Shortening it needs a device_config change, which this script won't make on your phone. | Android's docs give an adb device_config command that shortens the timeout for testing. Run it only if you're happy to change that setting, and reset it afterwards. |
 | `FGS-002` | Needs a reboot, and BOOT_COMPLETED can't be sent from adb on a retail phone. | Install an app with the receiver, reboot, and check the foreground service doesn't start. |
@@ -123,4 +123,4 @@ These can be seen on a phone, but need something the script can't or shouldn't d
 
 ## In CI
 
-The `phone-e2e` workflow builds and lints the three APKs, uploads them as `phone-e2e-apks`, then runs the same script with `pwsh` on an API 37 Pixel 7 emulator and puts `report.md` in the job summary. An emulator is not a phone: it has no Wi-Fi router, no camera cutout and a generic Android build, so some checks come out Inconclusive there. The S24 run is the one that counts.
+The `phone-e2e` workflow builds and lints the three APKs, uploads them as `phone-e2e-apks`, then runs the same script with `pwsh` on an API 37 Pixel 7 emulator and puts `report.md` in the job summary. An emulator is not a phone: it has no Wi-Fi router, no camera cutout and a generic Android build, so a check can come out differently there. On the emulator all 12 automated checks were confirmed: the local network check passes because the emulator's gateway refuses at once for the API 35 build and never answers for the API 37 builds. The S24 run is the one that counts.

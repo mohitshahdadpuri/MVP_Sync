@@ -247,24 +247,11 @@
     },
     {
       "id": "AUD-001",
-      "status": "automated",
+      "status": "manual",
       "min_api": 37,
-      "activity": ".AudioActivity",
-      "action": "home",
-      "wait": 13,
-      "old": [
-        "granted"
-      ],
-      "new": [
-        "denied"
-      ],
-      "expect": {
-        "before": "old",
-        "bumped": "new",
-        "fixed": "new"
-      },
       "check": "Audio focus requests from the background are refused without a foreground service.",
-      "look": "The script presses Home, then the app asks for focus. No sound plays."
+      "look": "Play audio from the app (or a build of your own app), press Home, start playback again from a notification or timer, and compare the before and bumped builds.",
+      "why": "On the API 37 emulator the target SDK made no difference: a background focus request was granted for every build after 3 seconds and refused for every build after 10. The demo app keeps its AudioActivity for a hand check."
     },
     {
       "id": "CP2-001",
