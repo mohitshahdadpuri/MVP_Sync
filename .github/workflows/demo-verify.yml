@@ -83,15 +83,28 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: ${{ env.API_LEVEL }}
-          target: google_apis
-          arch: x86_64
-          profile: ${{ matrix.device }}
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: bash scripts/demo_screenshots.sh evidence shots/${{ matrix.device }}
+      - name: Install the emulator and a system image
+        run: |
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          AVDM="$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" --list 2>/dev/null | awk '{print $1}' | grep -E "^system-images;android-${API_LEVEL}(\.[0-9]+)?;" | sort -u | tee images.txt
+          IMG=$(grep -E ";google_apis;x86_64$" images.txt | head -1)
+          [ -n "$IMG" ] || IMG=$(grep -E ";x86_64$" images.txt | head -1)
+          echo "Using $IMG"
+          test -n "$IMG"
+          "$SDKM" --install emulator platform-tools "$IMG" > /dev/null
+          echo no | "$AVDM" create avd -n demo -k "$IMG" -d "${{ matrix.device }}" --force
+      - name: Boot the emulator and take screenshots
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          emulator -avd demo -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot > emulator.log 2>&1 &
+          timeout 900 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 5; done' || { tail -50 emulator.log; exit 1; }
+          for s in window_animation_scale transition_animation_scale animator_duration_scale; do
+            adb shell settings put global "$s" 0
+          done
+          bash scripts/demo_screenshots.sh evidence "shots/${{ matrix.device }}"
+          adb emu kill || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
