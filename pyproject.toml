@@ -20,7 +20,7 @@ mvpsync = "mvpsync.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-mvpsync = ["recipes/*.toml"]
+mvpsync = ["recipes/*.toml", "skill_data/*.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
