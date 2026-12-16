@@ -42,3 +42,10 @@ def test_cli_scan_empty_folder(tmp_path, capsys):
 
 def test_cli_rejects_missing_folder(tmp_path):
     assert main(["scan", str(tmp_path / "nope")]) == 2
+
+
+def test_cli_scan_shows_target_and_type(portfolio, capsys):
+    main(["scan", str(portfolio)])
+    out = capsys.readouterr().out
+    assert "xml-notes  [XML views]" in out
+    assert "target SDK: 34  (needs 37)" in out
