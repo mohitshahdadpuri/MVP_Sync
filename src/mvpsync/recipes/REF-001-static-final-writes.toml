@@ -1,0 +1,17 @@
+id = "REF-001"
+title = "Writing static final fields now fails"
+introduced_in = 37
+severity = "high"
+autofix = "no"
+confidence = "review"
+summary = "Apps targeting API 37 can't change static final fields. Reflection throws IllegalAccessException and JNI SetStatic*Field crashes the app."
+fix = "Remove the hack. Make the field non-final or pass the value another way."
+docs = ["https://developer.android.com/about/versions/17/behavior-changes-17"]
+
+[[match]]
+kind = "code"
+pattern = '''getDeclaredField\(\s*"(?:modifiers|accessFlags)"\s*\)'''
+
+[[match]]
+kind = "native"
+pattern = '\bSetStatic\w+Field\s*\('

@@ -1,0 +1,21 @@
+id = "NET-001"
+title = "Local network access needs ACCESS_LOCAL_NETWORK"
+introduced_in = 37
+severity = "high"
+autofix = "partial"
+confidence = "review"
+summary = "Apps targeting API 37 need the ACCESS_LOCAL_NETWORK runtime permission (Nearby devices group) to reach devices on the local network. Without it, discovery and connections fail."
+fix = "Declare ACCESS_LOCAL_NETWORK and request it before local-network features, or use a system device picker that needs no permission."
+docs = ["https://developer.android.com/about/versions/17/behavior-changes-17"]
+
+[[match]]
+kind = "code"
+pattern = '\bNsdManager\b|\bMulticastSocket\b|\bMulticastLock\b|\bJmDNS\b|"(?:192\.168|10\.0)\.\d|\.local"'
+
+[[match]]
+kind = "package"
+pattern = 'react-native-zeroconf|react-native-udp|react-native-tcp-socket|multicast_dns|\bnsd\b|bonsoir|network_info_plus'
+
+[[unless]]
+kind = "manifest"
+pattern = 'ACCESS_LOCAL_NETWORK'

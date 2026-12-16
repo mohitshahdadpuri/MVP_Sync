@@ -1,0 +1,12 @@
+id = "HLT-001"
+title = "BODY_SENSORS permissions are replaced"
+introduced_in = 36
+severity = "medium"
+autofix = "no"
+summary = "For API 36, BODY_SENSORS and BODY_SENSORS_BACKGROUND are replaced by READ_HEART_RATE and READ_HEALTH_DATA_IN_BACKGROUND, and the app must show a privacy policy activity."
+fix = "Request the new android.permission.health permissions and declare the privacy policy activity."
+docs = ["https://developer.android.com/about/versions/16/behavior-changes-16#health-fitness-permissions"]
+
+[[match]]
+kind = "manifest"
+pattern = 'android\.permission\.BODY_SENSORS'

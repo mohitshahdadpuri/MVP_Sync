@@ -1,0 +1,13 @@
+id = "PB-002"
+title = "KEYCODE_BACK is no longer dispatched"
+introduced_in = 36
+severity = "medium"
+autofix = "no"
+confidence = "review"
+summary = "With predictive back on by default for API 36, KeyEvent.KEYCODE_BACK no longer reaches the app."
+fix = "Handle back with OnBackPressedCallback or OnBackInvokedCallback instead of key events."
+docs = ["https://developer.android.com/about/versions/16/behavior-changes-16#predictive-back"]
+
+[[match]]
+kind = "code"
+pattern = '\bKEYCODE_BACK\b'

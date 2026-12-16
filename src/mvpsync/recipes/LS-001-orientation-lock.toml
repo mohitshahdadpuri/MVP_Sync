@@ -1,0 +1,25 @@
+id = "LS-001"
+title = "Orientation lock is ignored on large screens"
+introduced_in = 36
+severity = "medium"
+autofix = "yes"
+summary = "On tablets, foldables and Chromebooks (smallest width 600dp or more) Android 16 ignores screenOrientation and setRequestedOrientation for apps targeting API 36, so locked screens get rotated and stretched."
+fix = "Remove the lock and make the layouts work in both orientations. Save UI state so rotation doesn't lose it."
+docs = ["https://developer.android.com/about/versions/16/behavior-changes-16#ignore-orientation"]
+
+[[match]]
+kind = "manifest_attr"
+element = ["activity", "activity-alias"]
+attr = "screenOrientation"
+values = ["portrait", "reversePortrait", "sensorPortrait", "userPortrait",
+          "landscape", "reverseLandscape", "sensorLandscape", "userLandscape"]
+
+[[match]]
+kind = "code"
+pattern = '\bsetRequestedOrientation\s*\(|\brequestedOrientation\s*='
+
+[[unless]]
+kind = "manifest_attr"
+element = ["application"]
+attr = "appCategory"
+values = ["game"]

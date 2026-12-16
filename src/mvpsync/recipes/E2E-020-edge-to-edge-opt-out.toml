@@ -1,0 +1,12 @@
+id = "E2E-020"
+title = "Edge-to-edge opt-out stops working"
+introduced_in = 36
+severity = "high"
+autofix = "partial"
+summary = "windowOptOutEdgeToEdgeEnforcement is ignored on Android 16 for apps targeting API 36, so screens that relied on it are drawn under the system bars."
+fix = "Remove the attribute and handle window insets on every screen."
+docs = ["https://developer.android.com/about/versions/16/behavior-changes-16#edge-to-edge"]
+
+[[match]]
+kind = "resource"
+pattern = 'windowOptOutEdgeToEdgeEnforcement'

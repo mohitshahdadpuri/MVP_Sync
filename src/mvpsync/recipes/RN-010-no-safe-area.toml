@@ -1,0 +1,17 @@
+id = "RN-010"
+title = "No safe-area handling in the React Native code"
+introduced_in = 35
+severity = "high"
+autofix = "partial"
+confidence = "review"
+app_types = ["react-native", "expo"]
+summary = "From API 35 the app is drawn edge-to-edge, so screens without safe-area padding slide under the status and navigation bars."
+fix = "Wrap the app in SafeAreaProvider from react-native-safe-area-context and pad screens with useSafeAreaInsets or SafeAreaView. react-native-edge-to-edge sets the native side up."
+docs = ["https://github.com/AppAndFlow/react-native-safe-area-context",
+        "https://developer.android.com/develop/ui/views/layout/edge-to-edge"]
+
+[[match]]
+kind = "absent"
+in = ["wrapper", "package"]
+patterns = ['SafeAreaView', 'SafeAreaProvider', 'useSafeAreaInsets', 'react-native-safe-area-context',
+            'react-native-edge-to-edge']

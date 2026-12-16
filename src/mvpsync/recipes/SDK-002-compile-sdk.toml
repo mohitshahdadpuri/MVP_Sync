@@ -1,0 +1,11 @@
+id = "SDK-002"
+title = "Compile SDK is below the required level"
+introduced_in = 0
+severity = "medium"
+autofix = "yes"
+summary = "The new platform APIs and lint checks are only available when compiling against the new SDK."
+fix = "Raise compileSdk to at least the required level. This may need a newer Android Gradle Plugin."
+docs = ["https://developer.android.com/build/releases/gradle-plugin"]
+
+[[match]]
+kind = "compile_below"

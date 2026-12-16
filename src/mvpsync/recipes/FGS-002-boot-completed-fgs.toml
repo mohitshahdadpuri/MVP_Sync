@@ -1,0 +1,18 @@
+id = "FGS-002"
+title = "BOOT_COMPLETED receiver with restricted foreground service types"
+introduced_in = 35
+severity = "medium"
+autofix = "no"
+confidence = "review"
+combine = "all"
+summary = "From API 35 a BOOT_COMPLETED receiver may not start dataSync, camera, mediaPlayback, phoneCall, mediaProjection or microphone foreground services. Doing so throws ForegroundServiceStartNotAllowedException."
+fix = "Check whether the boot receiver starts one of these services. If it does, schedule the work with WorkManager instead."
+docs = ["https://developer.android.com/about/versions/15/behavior-changes-15#fgs-boot-completed"]
+
+[[match]]
+kind = "manifest"
+pattern = 'android\.intent\.action\.BOOT_COMPLETED'
+
+[[match]]
+kind = "manifest"
+pattern = 'foregroundServiceType="[^"]*(?:dataSync|camera|mediaPlayback|phoneCall|mediaProjection|microphone)'

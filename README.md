@@ -28,6 +28,19 @@ mvpsync scan path/to/portfolio            # one app, or a folder of many
 mvpsync scan path/to/portfolio --target-sdk 36   # default is 37
 ```
 
+## Recipes
+
+Each check is one TOML file in `src/mvpsync/recipes/`. A recipe says which target
+level the behaviour change starts at, how severe it is, whether it can be fixed
+automatically, and the patterns that reveal it: manifest attributes, Kotlin and
+Java code, resources, layouts, or JS/TS/Dart sources for cross-platform apps.
+`mvpsync recipes` lists them. These files are the part meant to become the free,
+public recipe set.
+
+Findings are marked **upcoming** (starts when you raise the target), **live**
+(already affecting users because the app targets that level) or **review**
+(a pattern that needs a human to confirm, such as local network use).
+
 ## Development
 
 ```bash

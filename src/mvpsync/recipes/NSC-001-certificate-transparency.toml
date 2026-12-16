@@ -1,0 +1,17 @@
+id = "NSC-001"
+title = "Certificate transparency is on by default"
+introduced_in = 37
+severity = "low"
+autofix = "no"
+confidence = "review"
+summary = "Apps targeting API 37 enforce certificate transparency by default. Custom trust managers, pinned or private certificates may start failing."
+fix = "Test every backend, including staging and on-premise servers with private certificates, and adjust the network security config."
+docs = ["https://developer.android.com/privacy-and-security/security-config"]
+
+[[match]]
+kind = "code"
+pattern = '\bX509TrustManager\b'
+
+[[match]]
+kind = "xml"
+pattern = '<pin-set\b'

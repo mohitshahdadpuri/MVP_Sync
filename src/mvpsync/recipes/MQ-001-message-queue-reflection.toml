@@ -1,0 +1,13 @@
+id = "MQ-001"
+title = "Reflection on MessageQueue internals breaks"
+introduced_in = 37
+severity = "medium"
+autofix = "no"
+confidence = "review"
+summary = "Apps targeting API 37 get a new lock-free MessageQueue. Code that reflects on its private fields or methods may break."
+fix = "Remove the reflection and use public Looper and Handler APIs."
+docs = ["https://developer.android.com/about/versions/17/changes/messagequeue"]
+
+[[match]]
+kind = "code"
+pattern = '''MessageQueue[^\n]{0,120}getDeclared(?:Field|Method)|getDeclared(?:Field|Method)\(\s*"m(?:Messages|Quitting|Ptr|Blocked|IdleHandlers)"'''

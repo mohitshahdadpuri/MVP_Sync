@@ -1,0 +1,14 @@
+id = "RN-011"
+title = "StatusBar background colour set from React Native"
+introduced_in = 35
+severity = "medium"
+autofix = "partial"
+app_types = ["react-native", "expo"]
+summary = "StatusBar backgroundColor and StatusBar.setBackgroundColor call the deprecated Window.setStatusBarColor, which does nothing on API 35 and is flagged by Play Console."
+fix = "Remove backgroundColor and draw a coloured view behind the status bar using the safe-area top inset."
+docs = ["https://reactnative.dev/docs/statusbar"]
+
+[[match]]
+kind = "wrapper"
+pattern = 'StatusBar[^>]*\bbackgroundColor\s*=|StatusBar\.setBackgroundColor\s*\('
+suffixes = [".js", ".jsx", ".ts", ".tsx"]

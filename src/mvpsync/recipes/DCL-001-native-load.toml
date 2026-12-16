@@ -1,0 +1,13 @@
+id = "DCL-001"
+title = "Native libraries loaded from writable files fail"
+introduced_in = 37
+severity = "medium"
+autofix = "no"
+confidence = "review"
+summary = "For API 37, every file passed to System.load() must be read-only, or the app gets UnsatisfiedLinkError."
+fix = "Prefer System.loadLibrary() with bundled libraries. If a file must be loaded, mark it read-only before loading."
+docs = ["https://developer.android.com/about/versions/17/behavior-changes-17"]
+
+[[match]]
+kind = "code"
+pattern = '\bSystem\.load\s*\('

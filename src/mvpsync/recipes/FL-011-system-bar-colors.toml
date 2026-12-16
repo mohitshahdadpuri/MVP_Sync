@@ -1,0 +1,14 @@
+id = "FL-011"
+title = "System bar colours set from Dart"
+introduced_in = 35
+severity = "low"
+autofix = "partial"
+app_types = ["flutter"]
+summary = "statusBarColor and systemNavigationBarColor in SystemUiOverlayStyle map to deprecated window calls that do nothing on API 35."
+fix = "Keep only the icon brightness settings and draw colours behind the bars inside the app."
+docs = ["https://docs.flutter.dev/release/breaking-changes/default-systemuimode-edge-to-edge"]
+
+[[match]]
+kind = "wrapper"
+pattern = '\b(?:statusBarColor|systemNavigationBarColor|systemNavigationBarDividerColor)\s*:'
+suffixes = [".dart"]

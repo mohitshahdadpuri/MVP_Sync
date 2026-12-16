@@ -1,0 +1,13 @@
+id = "LS-010"
+title = "Large-screen opt-out stops working"
+introduced_in = 37
+severity = "high"
+autofix = "partial"
+summary = "PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY kept orientation and resizability locks working on large screens for API 36. It has no effect for apps targeting API 37."
+fix = "Remove the property and fix the locked screens: allow rotation, resizing and wide layouts."
+docs = ["https://developer.android.com/about/versions/17/behavior-changes-17",
+        "https://developer.android.com/about/versions/16/behavior-changes-16#ignore-orientation"]
+
+[[match]]
+kind = "manifest"
+pattern = 'PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY'

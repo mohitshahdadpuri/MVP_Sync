@@ -1,0 +1,20 @@
+id = "LS-002"
+title = "resizeableActivity=\"false\" is ignored on large screens"
+introduced_in = 36
+severity = "medium"
+autofix = "yes"
+summary = "Android 16 ignores android:resizeableActivity=\"false\" on large screens for apps targeting API 36, so the app is shown full size in multi-window and on tablets."
+fix = "Remove the attribute and check the screens at tablet and split-screen sizes."
+docs = ["https://developer.android.com/about/versions/16/behavior-changes-16#ignore-orientation"]
+
+[[match]]
+kind = "manifest_attr"
+element = ["application", "activity", "activity-alias"]
+attr = "resizeableActivity"
+values = ["false"]
+
+[[unless]]
+kind = "manifest_attr"
+element = ["application"]
+attr = "appCategory"
+values = ["game"]

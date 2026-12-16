@@ -1,0 +1,12 @@
+id = "BAL-001"
+title = "MODE_BACKGROUND_ACTIVITY_START_ALLOWED is narrowed"
+introduced_in = 37
+severity = "medium"
+autofix = "partial"
+summary = "API 37 extends background activity launch limits to IntentSender. MODE_BACKGROUND_ACTIVITY_START_ALLOWED should become MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE."
+fix = "Use ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE and test launches from notifications and widgets."
+docs = ["https://developer.android.com/about/versions/17/behavior-changes-17"]
+
+[[match]]
+kind = "code"
+pattern = 'MODE_BACKGROUND_ACTIVITY_START_ALLOWED\b'

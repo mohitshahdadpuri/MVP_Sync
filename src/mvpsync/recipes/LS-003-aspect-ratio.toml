@@ -1,0 +1,24 @@
+id = "LS-003"
+title = "Aspect ratio limits are ignored on large screens"
+introduced_in = 36
+severity = "low"
+autofix = "yes"
+summary = "Android 16 ignores android:minAspectRatio and android:maxAspectRatio on large screens for apps targeting API 36."
+fix = "Remove the limits and make layouts adapt to wide windows."
+docs = ["https://developer.android.com/about/versions/16/behavior-changes-16#ignore-orientation"]
+
+[[match]]
+kind = "manifest_attr"
+element = ["application", "activity", "activity-alias"]
+attr = "maxAspectRatio"
+
+[[match]]
+kind = "manifest_attr"
+element = ["application", "activity", "activity-alias"]
+attr = "minAspectRatio"
+
+[[unless]]
+kind = "manifest_attr"
+element = ["application"]
+attr = "appCategory"
+values = ["game"]

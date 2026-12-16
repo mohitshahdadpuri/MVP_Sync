@@ -1,0 +1,12 @@
+id = "E2E-011"
+title = "Deprecated status or navigation bar colour calls"
+introduced_in = 35
+severity = "medium"
+autofix = "partial"
+summary = "Window.setStatusBarColor, setNavigationBarColor and setNavigationBarDividerColor do nothing on API 35 edge-to-edge screens, and Play Console flags them as deprecated edge-to-edge APIs."
+fix = "Remove the calls and draw a background behind the bars with insets instead. Use WindowInsetsControllerCompat to set light or dark bar icons."
+docs = ["https://developer.android.com/about/versions/15/behavior-changes-15#edge-to-edge"]
+
+[[match]]
+kind = "code"
+pattern = '\.set(?:StatusBarColor|NavigationBarColor|NavigationBarDividerColor)\s*\(|\b(?:window|getWindow\(\))\.(?:statusBarColor|navigationBarColor|navigationBarDividerColor)\s*='

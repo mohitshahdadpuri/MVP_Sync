@@ -1,0 +1,16 @@
+id = "E2E-013"
+title = "Display cutout mode that API 35 overrides"
+introduced_in = 35
+severity = "low"
+autofix = "no"
+summary = "On API 35 the shortEdges, never and default cutout modes are treated as always, so content can sit under a camera cutout."
+fix = "Use LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS and keep important content clear of the cutout with displayCutout insets."
+docs = ["https://developer.android.com/develop/ui/views/layout/display-cutout"]
+
+[[match]]
+kind = "code"
+pattern = 'LAYOUT_IN_DISPLAY_CUTOUT_MODE_(?:SHORT_EDGES|NEVER|DEFAULT)\b'
+
+[[match]]
+kind = "resource"
+pattern = 'windowLayoutInDisplayCutoutMode">\s*(?:shortEdges|never|default)'

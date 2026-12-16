@@ -1,0 +1,12 @@
+id = "E2E-012"
+title = "Deprecated bar colour attributes in themes"
+introduced_in = 35
+severity = "low"
+autofix = "partial"
+summary = "android:statusBarColor, android:navigationBarColor and android:navigationBarDividerColor have no effect on API 35 edge-to-edge screens."
+fix = "Remove the attributes once the screens handle insets, or keep them only in values-v34 and lower for older devices."
+docs = ["https://developer.android.com/about/versions/15/behavior-changes-15#edge-to-edge"]
+
+[[match]]
+kind = "resource"
+pattern = 'name="android:(?:statusBarColor|navigationBarColor|navigationBarDividerColor)"'
