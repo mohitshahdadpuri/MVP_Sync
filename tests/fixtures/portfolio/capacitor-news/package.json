@@ -1,0 +1,7 @@
+{
+  "name": "capacitor-news",
+  "dependencies": {
+    "@capacitor/android": "^6.1.0",
+    "@capacitor/core": "^6.1.0"
+  }
+}

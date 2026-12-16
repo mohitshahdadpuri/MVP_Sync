@@ -1,0 +1,11 @@
+apply plugin: 'com.android.application'
+
+android {
+    namespace "com.news"
+    compileSdk rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "com.news"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+    }
+}
