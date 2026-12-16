@@ -1,0 +1,145 @@
+name: demo-verify
+
+# Builds the demo app three ways (before, SDK bump only, after `mvpsync fix`),
+# lints each one and screenshots them on a phone and a tablet emulator.
+on:
+  pull_request:
+    paths:
+      - "demo-apps/**"
+      - "src/mvpsync/**"
+      - "scripts/demo_*"
+      - ".github/workflows/demo-verify.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  API_LEVEL: "37"
+  GRADLE_VERSION: "9.7.1"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -e .
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: ${{ env.GRADLE_VERSION }}
+
+      - name: Prepare before, bumped and fixed copies
+        run: |
+          mkdir -p work evidence
+          for v in before bumped fixed; do cp -r demo-apps/notes-xml "work/$v"; done
+          mvpsync fix work/bumped --only SDK-001,SDK-002 --target-sdk "$API_LEVEL"
+          mvpsync fix work/fixed --target-sdk "$API_LEVEL" --summary evidence/fix-summary.md
+          diff -ru demo-apps/notes-xml work/fixed > evidence/fix.diff || true
+          cat evidence/fix.diff
+
+      - name: Build, lint and scan each copy
+        run: |
+          for v in before bumped fixed; do
+            set +e
+            gradle -p "work/$v" --no-daemon --console=plain assembleDebug > "evidence/build-$v.log" 2>&1; b=$?
+            gradle -p "work/$v" --no-daemon --console=plain lintDebug > "evidence/lint-$v.log" 2>&1; l=$?
+            set -e
+            echo "$v build=$b lint=$l" | tee -a evidence/results.txt
+            cp "work/$v/app/build/outputs/apk/debug/app-debug.apk" "evidence/$v.apk" || true
+            cp "work/$v/app/build/reports/lint-results-debug.html" "evidence/lint-$v.html" || true
+            mvpsync scan "work/$v" --target-sdk "$API_LEVEL" --quiet --out "evidence/scan-$v"
+          done
+          tail -n 30 evidence/build-fixed.log evidence/lint-fixed.log
+          grep -qx "fixed build=0 lint=0" evidence/results.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: demo-build
+          path: evidence
+
+  screenshots:
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [pixel_7, pixel_tablet]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: demo-build
+          path: evidence
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ env.API_LEVEL }}
+          target: google_apis
+          arch: x86_64
+          profile: ${{ matrix.device }}
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash scripts/demo_screenshots.sh evidence shots/${{ matrix.device }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots-${{ matrix.device }}
+          path: shots
+
+  evidence:
+    needs: [build, screenshots]
+    if: always() && needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install pillow
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: screenshots-*
+          path: shots
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: demo-build
+          path: evidence
+      - name: Contact sheets and job summary
+        run: |
+          python scripts/demo_contact_sheet.py shots sheets || true
+          {
+            echo "## Demo app: before, SDK bump only, after mvpsync fix"
+            echo
+            echo '```'
+            cat evidence/results.txt
+            echo '```'
+            echo
+            cat evidence/fix-summary.md
+            echo
+            echo '```diff'
+            cat evidence/fix.diff
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: demo-evidence
+          path: |
+            sheets
+            shots
+            evidence/results.txt
+            evidence/fix-summary.md
+            evidence/fix.diff
+            evidence/scan-*/report.json

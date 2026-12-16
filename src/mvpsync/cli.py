@@ -22,6 +22,13 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
 
     sub.add_parser("recipes", help="list the checks and the API level each applies from")
+    fix = sub.add_parser("fix", help="apply the safe, deterministic fixes to an app")
+    fix.add_argument("app", type=Path, help="the app's folder (or a folder of apps)")
+    fix.add_argument("--target-sdk", type=int, default=DEFAULT_REQUIRED_TARGET_SDK,
+                     help=f"target SDK to upgrade to (default {DEFAULT_REQUIRED_TARGET_SDK})")
+    fix.add_argument("--only", default="", help="comma-separated check ids to fix, e.g. SDK-001,SDK-002")
+    fix.add_argument("--dry-run", action="store_true", help="show what would change without writing")
+    fix.add_argument("--summary", type=Path, help="also write a markdown summary of the fixes here")
     skill = sub.add_parser("skill", help="export the checks as an agent skill (SKILL.md + reference)")
     skill.add_argument("--out", type=Path, default=None,
                        help="folder to write the skill into (default: skills/android-target-sdk-upgrade)")
@@ -79,6 +86,42 @@ def cmd_scan(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_fix(args: argparse.Namespace) -> int:
+    from mvpsync.fix import fix_app
+    projects = discover_projects(args.app, max_depth=4) if args.app.is_dir() else []
+    if not projects:
+        print(f"error: no Android project found in {args.app}", file=sys.stderr)
+        return 2
+    only = {x.strip() for x in args.only.split(",") if x.strip()} or None
+    md = []
+    for project in projects:
+        app = detect_app(project, project.display_name(args.app))
+        if not app.app_modules:
+            continue
+        results, left, ed = fix_app(app, args.target_sdk, only=only, dry_run=args.dry_run)
+        verb = "Would fix" if args.dry_run else "Fixed"
+        print(f"{app.name}  [{app.type_label}]")
+        md.append(f"### {app.name}\n")
+        md.append(f"Upgrade to target SDK {args.target_sdk}.\n")
+        md.append("| Check | Result | Files |\n|---|---|---|")
+        for r in results:
+            mark = verb if r.applied else "Not fixed"
+            print(f"  {mark:9} {r.id}: {r.note}")
+            files = ", ".join(f"`{f}`" for f in r.files)
+            md.append(f"| {r.id} | {'fixed' if r.applied else 'not fixed'}: {r.note} | {files} |")
+        if left:
+            print("  Left for review:")
+            md.append("\nLeft for review:\n")
+            for f in left:
+                print(f"    {f.id} {f.recipe.title}")
+                md.append(f"- {f.id}: {f.recipe.title}. {f.recipe.fix}")
+        print()
+        md.append("")
+    if args.summary:
+        args.summary.write_text("\n".join(md) + "\n", encoding="utf-8")
+    return 0
+
+
 STATUS_TEXT = {"live": "affects users now", "upcoming": "when you raise the target",
                "unknown": "target unknown"}
 
@@ -131,6 +174,8 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.command == "scan":
         return cmd_scan(args)
+    if args.command == "fix":
+        return cmd_fix(args)
     if args.command == "skill":
         from mvpsync.skill import SKILL_NAME, export_skill
         out = args.out or Path("skills") / SKILL_NAME

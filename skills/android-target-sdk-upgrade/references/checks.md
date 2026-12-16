@@ -78,7 +78,7 @@ Docs: https://developer.android.com/about/versions/15/behavior-changes-15#edge-t
 
 android:statusBarColor, android:navigationBarColor and android:navigationBarDividerColor have no effect on API 35 edge-to-edge screens.
 
-**Fix:** Remove the attributes once the screens handle insets, or keep them only in values-v34 and lower for older devices.
+**Fix:** They do nothing from API 35 on. Remove them once every screen handles insets, or keep them for devices on Android 14 and lower, where they still set the bar colours.
 
 Docs: https://developer.android.com/about/versions/15/behavior-changes-15#edge-to-edge
 
