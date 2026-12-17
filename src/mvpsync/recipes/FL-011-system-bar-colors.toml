@@ -12,3 +12,13 @@ docs = ["https://docs.flutter.dev/release/breaking-changes/default-systemuimode-
 kind = "wrapper"
 pattern = '\b(?:statusBarColor|systemNavigationBarColor|systemNavigationBarDividerColor)\s*:'
 suffixes = [".dart"]
+
+[ai]
+app_types = ["flutter"]
+may_create = false
+context = ["lib/main.dart", "lib/*.dart"]
+guide = """Remove statusBarColor, systemNavigationBarColor and systemNavigationBarDividerColor \
+from every SystemUiOverlayStyle, and keep the icon brightness settings (statusBarIconBrightness, \
+statusBarBrightness, systemNavigationBarIconBrightness). If a style is left with no settings, \
+remove the setSystemUIOverlayStyle call (and any import it alone needed). The colour behind the \
+bars must come from the app's own background, not from these settings."""

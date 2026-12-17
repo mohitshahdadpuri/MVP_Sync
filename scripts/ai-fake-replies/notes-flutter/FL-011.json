@@ -1,0 +1,10 @@
+{
+  "summary": "Removed statusBarColor, which Android ignores from API 35, and kept the light status bar icons; the screen's brand background now shows behind the status bar.",
+  "edits": [
+    {
+      "file": "lib/main.dart",
+      "search": "  SystemChrome.setSystemUIOverlayStyle(\n    const SystemUiOverlayStyle(\n      statusBarColor: brand,\n      statusBarIconBrightness: Brightness.light,\n    ),\n  );",
+      "replace": "  SystemChrome.setSystemUIOverlayStyle(\n    const SystemUiOverlayStyle(statusBarIconBrightness: Brightness.light),\n  );"
+    }
+  ]
+}
