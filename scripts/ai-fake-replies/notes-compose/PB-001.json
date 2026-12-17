@@ -1,0 +1,20 @@
+{
+  "summary": "Moved the back logic from onBackPressed(), which isn't called once predictive back is on, into a BackHandler that is enabled only while a note is open, so Back still closes the note and otherwise leaves the app with the system animation.",
+  "edits": [
+    {
+      "file": "app/src/main/java/com/example/notescompose/MainActivity.kt",
+      "search": "import androidx.activity.ComponentActivity\n",
+      "replace": "import androidx.activity.ComponentActivity\nimport androidx.activity.compose.BackHandler\n"
+    },
+    {
+      "file": "app/src/main/java/com/example/notescompose/MainActivity.kt",
+      "search": "            MaterialTheme {\n                NotesScreen(",
+      "replace": "            // Back closes an open note; with no note open the system handles it.\n            BackHandler(enabled = openNote != null) { openNote = null }\n            MaterialTheme {\n                NotesScreen("
+    },
+    {
+      "file": "app/src/main/java/com/example/notescompose/MainActivity.kt",
+      "search": "\n    @Deprecated(\"Deprecated in Java\")\n    override fun onBackPressed() {\n        if (openNote != null) {\n            openNote = null\n        } else {\n            super.onBackPressed()\n        }\n    }\n",
+      "replace": ""
+    }
+  ]
+}

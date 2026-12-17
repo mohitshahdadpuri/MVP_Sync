@@ -247,7 +247,7 @@ def _give_up(app: App, finding: Finding, target_sdk: int, reason: str, attempts:
 
 def _fix_one(app, finding, target_sdk, config, client, budget, verifier, log) -> AiFixResult:
     baseline = {f.id for f in run_checks(app, target_sdk, load_recipes())}
-    may_create = bool(ai_settings_of(finding).get("may_create"))
+    may_create = bool(ai_settings_of(finding, app).get("may_create"))
     attempts: list[Attempt] = []
     previous = None
     for n in range(1, config.retries + 2):
@@ -306,9 +306,9 @@ def _fix_one(app, finding, target_sdk, config, client, budget, verifier, log) ->
                     f"{attempts[-1].detail}", attempts, log)
 
 
-def ai_settings_of(finding: Finding) -> dict:
+def ai_settings_of(finding: Finding, app: App) -> dict:
     from mvpsync.ai.prompt import ai_settings
-    return ai_settings(finding)
+    return ai_settings(finding, app)
 
 
 # ---- summaries ---------------------------------------------------------------

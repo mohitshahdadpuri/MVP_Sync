@@ -1,0 +1,35 @@
+{
+  "summary": "Turned on edge-to-edge with enableEdgeToEdge() and padded the notes screen by the safe-drawing insets: the top and sides on the screen, the bottom inside the white footer, so the title and the Add button stay clear of the system bars while the colours still reach the edges.",
+  "edits": [
+    {
+      "file": "app/src/main/java/com/example/notescompose/MainActivity.kt",
+      "search": "import androidx.activity.compose.setContent\n",
+      "replace": "import androidx.activity.compose.setContent\nimport androidx.activity.enableEdgeToEdge\n"
+    },
+    {
+      "file": "app/src/main/java/com/example/notescompose/MainActivity.kt",
+      "search": "import androidx.compose.foundation.layout.Column\n",
+      "replace": "import androidx.compose.foundation.layout.Column\nimport androidx.compose.foundation.layout.WindowInsets\nimport androidx.compose.foundation.layout.WindowInsetsSides\n"
+    },
+    {
+      "file": "app/src/main/java/com/example/notescompose/MainActivity.kt",
+      "search": "import androidx.compose.foundation.layout.padding\n",
+      "replace": "import androidx.compose.foundation.layout.only\nimport androidx.compose.foundation.layout.padding\nimport androidx.compose.foundation.layout.safeDrawing\nimport androidx.compose.foundation.layout.windowInsetsPadding\n"
+    },
+    {
+      "file": "app/src/main/java/com/example/notescompose/MainActivity.kt",
+      "search": "        super.onCreate(savedInstanceState)\n        setContent {",
+      "replace": "        enableEdgeToEdge()\n        super.onCreate(savedInstanceState)\n        setContent {"
+    },
+    {
+      "file": "app/src/main/java/com/example/notescompose/MainActivity.kt",
+      "search": "    Column(Modifier.fillMaxSize().background(Brand)) {",
+      "replace": "    // The brand colour still shows behind the status bar; the content sits below it.\n    Column(\n        Modifier.fillMaxSize().background(Brand)\n            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),\n    ) {"
+    },
+    {
+      "file": "app/src/main/java/com/example/notescompose/MainActivity.kt",
+      "search": "        Box(Modifier.fillMaxWidth().background(Color.White).padding(8.dp)) {",
+      "replace": "        Box(\n            Modifier.fillMaxWidth().background(Color.White)\n                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))\n                .padding(8.dp),\n        ) {"
+    }
+  ]
+}

@@ -28,6 +28,7 @@ MVP 2 adds AI-written fixes and a dashboard, also one pull request each
 2. AI fixes for XML views apps: build, lint and re-scan after each fix, one retry, CI on the demo app
 3. React Native demo app and AI fixes for RN-010 and RN-011 ([demo](demo-apps/notes-rn))
 4. Flutter demo app and AI fixes for FL-010 and FL-011 ([demo](demo-apps/notes-flutter))
+5. Compose demo app and AI fixes for E2E-010 and PB-001 ([demo](demo-apps/notes-compose))
 
 ## Usage
 
