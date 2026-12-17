@@ -19,14 +19,19 @@ For each app it:
 
 1. makes the rule fixes, holding back the ones the AI owns for this app type
    (for XML views apps, E2E-010);
-2. builds the app once (`assembleDebug lintDebug`, plus `testDebugUnitTest`
-   when the app has unit tests; React Native apps run `npm install` and
-   `tsc --noEmit` first; Flutter apps run `flutter pub get`, `flutter analyze`
-   (errors only), `flutter test` when the app has tests, then
-   `flutter build apk --debug`). If it doesn't build yet, no model is called;
+2. builds the app once (`assembleDebug`, plus `testDebugUnitTest` when the app
+   has unit tests; React Native apps run `npm install`, and `tsc --noEmit` when
+   they use TypeScript, first; Flutter apps run `flutter pub get`,
+   `flutter analyze` (errors only), `flutter test` when the app has tests, then
+   `flutter build apk --debug`), then runs `lintDebug` (not for Flutter) and
+   remembers the lint errors it reports. If the app doesn't build yet, no model
+   is called. Lint errors that are already there don't stop the run: after the
+   target is raised, lint often flags the very gap the AI is about to fix
+   (`onBackPressed` under API 36, for example). The summary lists them;
 3. for each finding the AI may try, sends one prompt, checks and writes the
    edits, re-scans (the finding must be gone and no new high-severity finding
-   may appear), then builds, lints and tests again;
+   may appear), then builds and tests again and runs lint, which fails the fix
+   only if it reports an error that wasn't there before;
 4. undoes a fix that fails and sends it back once with the error;
 5. if it still fails, marks it for a human and applies the rule fix instead,
    so the app is never left worse than `mvpsync fix` alone.
