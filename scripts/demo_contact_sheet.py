@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Put the before / bumped / fixed screenshots side by side, one sheet per device.
 
-    python scripts/demo_contact_sheet.py <screenshots folder> <output folder>
+    python scripts/demo_contact_sheet.py <screenshots folder> <output folder> [name=Label ...]
 
 The screenshots folder holds one subfolder per device, each with before.png,
 bumped.png and fixed.png (as written by scripts/demo_screenshots.sh).
@@ -14,9 +14,9 @@ from PIL import Image, ImageDraw, ImageFont
 LABELS = [("before", "Before: target 35"), ("bumped", "Only SDK raised to 37"), ("fixed", "After mvpsync fix")]
 
 
-def sheet(folder: Path, out: Path, height: int = 900) -> None:
+def sheet(folder: Path, out: Path, height: int = 900, labels=LABELS) -> None:
     shots = []
-    for name, label in LABELS:
+    for name, label in labels:
         img = Image.open(folder / f"{name}.png").convert("RGB")
         scale = height / img.height
         shots.append((label, img.resize((int(img.width * scale), height))))
@@ -38,10 +38,11 @@ def sheet(folder: Path, out: Path, height: int = 900) -> None:
 
 def main() -> int:
     src, dst = Path(sys.argv[1]), Path(sys.argv[2])
+    labels = [tuple(a.split("=", 1)) for a in sys.argv[3:]] or LABELS
     dst.mkdir(parents=True, exist_ok=True)
     for folder in sorted(p for p in src.iterdir() if p.is_dir()):
-        if all((folder / f"{n}.png").exists() for n, _ in LABELS):
-            sheet(folder, dst / f"{folder.name}.png")
+        if all((folder / f"{n}.png").exists() for n, _ in labels):
+            sheet(folder, dst / f"{folder.name}.png", labels=labels)
             print(f"wrote {dst / (folder.name + '.png')}")
     return 0
 

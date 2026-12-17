@@ -1,0 +1,25 @@
+{
+  "summary": "Gave the root layout an id and padded it by the system bar and cutout insets in MainActivity, keeping its existing padding, so the title and the Add button stay clear of the bars now that the app is drawn edge-to-edge.",
+  "edits": [
+    {
+      "file": "app/src/main/res/layout/activity_main.xml",
+      "search": "<LinearLayout xmlns:android=\"http://schemas.android.com/apk/res/android\"\n    android:layout_width",
+      "replace": "<LinearLayout xmlns:android=\"http://schemas.android.com/apk/res/android\"\n    android:id=\"@+id/root\"\n    android:layout_width"
+    },
+    {
+      "file": "app/src/main/java/com/example/notes/MainActivity.java",
+      "search": "import android.app.Activity;\nimport android.os.Bundle;\n",
+      "replace": "import android.app.Activity;\nimport android.graphics.Insets;\nimport android.os.Bundle;\nimport android.view.View;\nimport android.view.WindowInsets;\n"
+    },
+    {
+      "file": "app/src/main/java/com/example/notes/MainActivity.java",
+      "search": "        setContentView(R.layout.activity_main);\n",
+      "replace": "        setContentView(R.layout.activity_main);\n        padForSystemBars(findViewById(R.id.root));\n"
+    },
+    {
+      "file": "app/src/main/java/com/example/notes/MainActivity.java",
+      "search": "            adapter.notifyDataSetChanged();\n        });\n    }\n",
+      "replace": "            adapter.notifyDataSetChanged();\n        });\n    }\n\n    /** Pads the view by the system bars and display cutout, on top of its own padding. */\n    private static void padForSystemBars(View view) {\n        final int left = view.getPaddingLeft();\n        final int top = view.getPaddingTop();\n        final int right = view.getPaddingRight();\n        final int bottom = view.getPaddingBottom();\n        view.setOnApplyWindowInsetsListener((v, insets) -> {\n            Insets bars = insets.getInsets(\n                    WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());\n            v.setPadding(left + bars.left, top + bars.top, right + bars.right, bottom + bars.bottom);\n            return insets;\n        });\n    }\n"
+    }
+  ]
+}

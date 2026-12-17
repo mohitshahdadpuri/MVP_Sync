@@ -5,10 +5,36 @@ judgment, such as padding each screen by the window insets so content stays
 clear of the system bars. `mvpsync fix --ai` hands those findings to a model,
 one finding at a time, after the rule fixes have run.
 
-This page grows with each MVP 2 pull request. This first step builds the
-pieces and lets you preview every prompt; nothing is sent to a model yet.
+This page grows with each MVP 2 pull request.
 
-## Preview what would be sent
+## Run it
+
+```bash
+pip install -e ".[ai]"
+export ANTHROPIC_API_KEY=...          # read from the environment only
+mvpsync fix path/to/app --ai --summary fixes.md --json fixes.json
+```
+
+For each app it:
+
+1. makes the rule fixes, holding back the ones the AI owns for this app type
+   (for XML views apps, E2E-010);
+2. builds the app once (`assembleDebug lintDebug`, plus `testDebugUnitTest`
+   when the app has unit tests). If it doesn't build yet, no model is called;
+3. for each finding the AI may try, sends one prompt, checks and writes the
+   edits, re-scans (the finding must be gone and no new high-severity finding
+   may appear), then builds, lints and tests again;
+4. undoes a fix that fails and sends it back once with the error;
+5. if it still fails, marks it for a human and applies the rule fix instead,
+   so the app is never left worse than `mvpsync fix` alone.
+
+`--verify-cmd` replaces the build commands (repeat it for several),
+`--no-build` checks by re-scanning only (the summary says so), and `--only`
+limits the run to some checks. The summary lists every rule and AI fix, the
+attempts, the files changed and each AI diff; the JSON has the same data for
+the dashboard.
+
+## Preview what would be sent (no key needed)
 
 ```bash
 mvpsync fix path/to/app --ai --print-prompts
@@ -91,3 +117,26 @@ pip install -e ".[ai]"
 
 The `anthropic` package is only needed to call the real API. Previews and the
 fake provider work without it.
+
+## In CI
+
+The `ai-fix-demo` workflow runs `mvpsync fix --ai` on the demo apps, builds and
+lints the result and screenshots it on an API 37 phone emulator.
+
+- On every pull request that touches the code or demo apps, it uses the fake
+  model: canned replies in `scripts/ai-fake-replies/<app>/<CHECK>.json`. They
+  were written by hand as stand-ins, so this proves the pipeline (prompt,
+  edits, re-scan, build, lint, screenshots), not the quality of a model's fixes.
+- Adding the `ai-fix` label to a pull request runs the same job once with the
+  real model. Remove and add the label to run it again. Pushes to a labelled
+  pull request go back to the fake model, so nothing is spent without a label.
+
+To turn the real run on, a repository admin adds:
+
+| Where | Name | Value |
+|---|---|---|
+| Settings > Secrets and variables > Actions > Secrets | `ANTHROPIC_API_KEY` | an API key from the Anthropic Console |
+| Settings > Secrets and variables > Actions > Variables (optional) | `MVPSYNC_AI_MAX_TOKENS` | token cap per run, default 200000 |
+
+and sets a monthly spend limit for that key's workspace in the Anthropic
+Console. Without the secret, the labelled run stops with a message saying so.
