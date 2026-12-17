@@ -21,7 +21,9 @@ For each app it:
    (for XML views apps, E2E-010);
 2. builds the app once (`assembleDebug lintDebug`, plus `testDebugUnitTest`
    when the app has unit tests; React Native apps run `npm install` and
-   `tsc --noEmit` first). If it doesn't build yet, no model is called;
+   `tsc --noEmit` first; Flutter apps run `flutter pub get`, `flutter analyze`
+   (errors only), `flutter test` when the app has tests, then
+   `flutter build apk --debug`). If it doesn't build yet, no model is called;
 3. for each finding the AI may try, sends one prompt, checks and writes the
    edits, re-scans (the finding must be gone and no new high-severity finding
    may appear), then builds, lints and tests again;
@@ -70,8 +72,10 @@ Recipes with an `[ai]` table so far:
 | E2E-010 no window insets handling | XML views | pads each activity's root view by the system bar insets |
 | RN-010 no safe-area handling | React Native, Expo | adds react-native-safe-area-context, a provider and inset padding |
 | RN-011 StatusBar background colour | React Native, Expo | removes the ignored colour; the screen shows behind the bar |
+| FL-010 no safe-area handling | Flutter | wraps screens without an AppBar in SafeArea or pads them by the insets |
+| FL-011 system bar colours from Dart | Flutter | removes the ignored colours and keeps the icon brightness |
 
-Flutter and Compose follow in later steps.
+Compose follows in a later step.
 
 ## What a reply may change
 

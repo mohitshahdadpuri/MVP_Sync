@@ -163,7 +163,13 @@ class Verifier:
                 cmds.append(["npx", "--no-install", "tsc", "--noEmit"])
             return cmds + [run_gradle]
         if app.app_type == "flutter":
-            return [["flutter", "pub", "get"], ["flutter", "build", "apk", "--debug"]]
+            # Analyze catches a broken edit in seconds; existing lint infos and warnings
+            # in a real app shouldn't fail the baseline, so only errors count here.
+            cmds = [["flutter", "pub", "get"],
+                    ["flutter", "analyze", "--no-fatal-infos", "--no-fatal-warnings"]]
+            if (app.root / "test").is_dir():
+                cmds.append(["flutter", "test"])
+            return cmds + [["flutter", "build", "apk", "--debug"]]
         return [run_gradle]
 
     def run(self, app: App) -> tuple[bool, str]:

@@ -13,3 +13,14 @@ docs = ["https://docs.flutter.dev/release/breaking-changes/default-systemuimode-
 kind = "absent"
 in = ["wrapper"]
 patterns = ['SafeArea\s*\(', 'MediaQuery\.(?:of\(context\)\.)?(?:padding|viewPadding)', 'paddingOf\(', 'viewPaddingOf\(', '\bAppBar\s*\(', 'SliverAppBar\s*\(']
+
+[ai]
+app_types = ["flutter"]
+may_create = false
+context = ["lib/main.dart", "lib/*.dart", "lib/screens/*.dart", "lib/pages/*.dart", "pubspec.yaml"]
+guide = """Find the screens whose Scaffold has no AppBar (an AppBar already pads for the status \
+bar) and keep their content clear of the system bars. Wrap the Scaffold body in SafeArea, or pad \
+it with MediaQuery.paddingOf(context) where a background or a bottom bar must still reach the \
+screen edge: the screen's background colour should keep showing behind the status and navigation \
+bars, and only the content moves in. Don't call SystemChrome.setEnabledSystemUIMode, don't add \
+packages, and leave SystemUiOverlayStyle alone (FL-011 covers it)."""

@@ -43,14 +43,26 @@ jobs:
             pkg: com.example.notes
             gradle: "9.7.1"
             android: "."
+            apk: app/build/outputs/apk/debug/app-debug.apk
             node: false
+            flutter: false
           - app: notes-rn
             pkg: com.example.notesrn
             gradle: "9.4.1"
             android: android
+            apk: android/app/build/outputs/apk/debug/app-debug.apk
             node: true
+            flutter: false
+          - app: notes-flutter
+            pkg: com.example.notes_flutter
+            gradle: "9.5.0"
+            android: android
+            apk: build/app/outputs/flutter-apk/app-debug.apk
+            node: false
+            flutter: true
     env:
       ANDROID_DIR: ${{ matrix.android }}
+      APK: ${{ matrix.apk }}
       LIVE: ${{ github.event.action == 'labeled' && github.event.label.name == 'ai-fix' }}
     steps:
       - uses: actions/checkout@v4
@@ -69,6 +81,11 @@ jobs:
         if: matrix.node
         with:
           node-version: "22"
+      - uses: subosito/flutter-action@v2
+        if: matrix.flutter
+        with:
+          channel: stable
+          flutter-version: "3.50.3"
 
       - name: Build the app as it is, and with only the SDK raised
         run: |
@@ -77,9 +94,14 @@ jobs:
             cp -r "demo-apps/${{ matrix.app }}" "work/$v"
             if [ "$v" = bumped ]; then mvpsync fix work/bumped --only SDK-001,SDK-002 --target-sdk "$API_LEVEL"; fi
             if [ -f "work/$v/package.json" ]; then (cd "work/$v" && npm install --no-audit --no-fund); fi
-            gradle -p "work/$v/$ANDROID_DIR" --no-daemon --console=plain assembleDebug > "evidence/build-$v.log" 2>&1 \
-              || { tail -n 60 "evidence/build-$v.log"; exit 1; }
-            cp "work/$v/$ANDROID_DIR/app/build/outputs/apk/debug/app-debug.apk" "evidence/$v.apk"
+            if [ -f "work/$v/pubspec.yaml" ]; then
+              (cd "work/$v" && flutter build apk --debug) > "evidence/build-$v.log" 2>&1 \
+                || { tail -n 60 "evidence/build-$v.log"; exit 1; }
+            else
+              gradle -p "work/$v/$ANDROID_DIR" --no-daemon --console=plain assembleDebug > "evidence/build-$v.log" 2>&1 \
+                || { tail -n 60 "evidence/build-$v.log"; exit 1; }
+            fi
+            cp "work/$v/$APK" "evidence/$v.apk"
           done
 
       - name: AI fixes with the fake model
@@ -107,7 +129,8 @@ jobs:
       - name: Check the result
         run: |
           diff -ru "demo-apps/${{ matrix.app }}" work/ai-fixed -x build -x .gradle -x node_modules -x .cxx \
-            -x package-lock.json > evidence/ai-fix.diff || true
+            -x package-lock.json -x .dart_tool -x .flutter-plugins-dependencies -x gradlew -x gradlew.bat \
+            -x gradle-wrapper.jar -x local.properties > evidence/ai-fix.diff || true
           cat evidence/ai-summary.md
           python - <<'PY'
           import json, os, sys
@@ -122,7 +145,7 @@ jobs:
           if os.environ["LIVE"] != "true" and any(f["status"] != "fixed" for f in fixes):
               sys.exit("the pipeline didn't land the canned fix")
           PY
-          cp "work/ai-fixed/$ANDROID_DIR/app/build/outputs/apk/debug/app-debug.apk" evidence/ai-fixed.apk
+          cp "work/ai-fixed/$APK" evidence/ai-fixed.apk
           mvpsync scan work/ai-fixed --target-sdk "$API_LEVEL" --quiet --out evidence/scan-ai-fixed
           {
             echo "## ${{ matrix.app }}: AI fixes ($([ "$LIVE" = true ] && echo 'real model' || echo 'fake model'))"
@@ -147,6 +170,8 @@ jobs:
             pkg: com.example.notes
           - app: notes-rn
             pkg: com.example.notesrn
+          - app: notes-flutter
+            pkg: com.example.notes_flutter
     env:
       ANDROID_AVD_HOME: /home/runner/.android/avd
     steps:
