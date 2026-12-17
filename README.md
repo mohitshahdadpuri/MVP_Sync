@@ -21,6 +21,11 @@ MVP 1 is being built in steps, one pull request each:
 7. One verified fix on a demo app: `mvpsync fix`, built, linted and screenshotted in CI ([demo](demo-apps/notes-xml))
 8. Phone E2E checks for Android 17 phones: a demo app with one screen per check and an adb PowerShell script ([how to run it](docs/phone-e2e.md))
 
+MVP 2 adds AI-written fixes and a dashboard, also one pull request each
+([how AI fixes work](docs/ai-fixes.md)):
+
+1. AI fix groundwork: model client, settings, token cap, prompt preview, safe edits
+
 ## Usage
 
 ```bash
@@ -32,6 +37,7 @@ mvpsync recipes                                   # list every check
 mvpsync fix path/to/app --dry-run                 # show the safe fixes it would make
 mvpsync fix path/to/app --summary fixes.md        # make them and write a summary
 mvpsync skill                                     # export the checks as an agent skill
+mvpsync fix path/to/app --ai --print-prompts      # show what an AI fix would send; sends nothing
 ```
 
 `mvpsync fix` only makes edits that need no judgment: raising the target and
