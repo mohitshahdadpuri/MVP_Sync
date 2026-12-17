@@ -30,6 +30,7 @@ MVP 2 adds AI-written fixes and a dashboard, also one pull request each
 4. Flutter demo app and AI fixes for FL-010 and FL-011 ([demo](demo-apps/notes-flutter))
 5. Compose demo app and AI fixes for E2E-010 and PB-001 ([demo](demo-apps/notes-compose))
 6. Static dashboard: a portfolio page and one page per app, built from scan reports and fix summaries ([how it works](docs/dashboard.md))
+7. Dashboard history across scans, screenshots on app pages, an evidence dashboard from each AI fix run, and an optional GitHub Pages publish
 
 ## Usage
 
@@ -46,6 +47,7 @@ mvpsync fix path/to/app --ai --print-prompts      # show what an AI fix would se
 mvpsync fix path/to/app --ai --summary fixes.md   # rule fixes, then AI fixes checked by a build
 mvpsync fix path/to/app --ai --json reports/app-fixes.json   # also keep the results for the dashboard
 mvpsync dashboard reports --out site              # static portfolio and app pages
+mvpsync dashboard reports/week1 reports/week2 --screenshots shots --out site   # with history and screenshots
 ```
 
 `mvpsync fix` only makes edits that need no judgment: raising the target and

@@ -1,0 +1,62 @@
+name: dashboard-pages
+
+# Publishes a dashboard to GitHub Pages. It runs only when someone starts it from the
+# Actions tab, and it needs Pages turned on with "GitHub Actions" as the source
+# (Settings > Pages). This workflow doesn't change that setting.
+#
+# Leave run_id empty to publish the sample dashboard (demo apps, fake model). Give the
+# id of an ai-fix-demo run to publish that run's ai-fix-dashboard artifact instead.
+# The repository is public, so the published site is public too.
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "ai-fix-demo run id to publish (empty: the sample dashboard)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+  actions: read
+
+concurrency:
+  group: dashboard-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Build the sample dashboard
+        if: inputs.run_id == ''
+        run: |
+          pip install -e .
+          scripts/demo_dashboard.sh site
+      - name: Get the dashboard from an ai-fix-demo run
+        if: inputs.run_id != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: ai-fix-dashboard
+          path: site
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

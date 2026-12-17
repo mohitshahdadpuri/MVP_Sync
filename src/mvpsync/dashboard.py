@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
+from urllib.parse import quote
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -32,7 +34,16 @@ DASH_CSS = CSS + """
 .state.open { background: var(--panel); color: var(--muted); }
 nav { font-size: 14px; margin-bottom: 16px; }
 pre.diff { max-height: 420px; overflow: auto; }
+.shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; margin: 16px 0; }
+.shots figure { margin: 0; } .shots img { width: 100%; border: 1px solid var(--line); border-radius: 8px; }
+.shots figcaption { font-size: 13px; color: var(--muted); margin-top: 4px; }
+td.up { color: var(--high); } td.down { color: var(--ok); }
 """
+
+SHOT_ORDER = ("before", "bumped", "fixed", "ai-fixed")
+SHOT_CAPTION = {"before": "Before: as written", "bumped": "Only the target SDK raised",
+                "fixed": "After the rule fixes", "ai-fixed": "After the AI fixes"}
+IMAGE_TYPES = (".png", ".jpg", ".jpeg", ".webp")
 
 
 @dataclass
@@ -47,6 +58,8 @@ class AppView:
     run: dict | None = None            # the fix summary's header (provider, model, tokens)
     slug: str = ""
     states: dict[str, str] = field(default_factory=dict)
+    history: list[dict] = field(default_factory=list)   # this app in every scan, oldest first
+    shots: list[tuple[str, Path]] = field(default_factory=list)
 
     @property
     def name(self) -> str:
@@ -113,37 +126,58 @@ def slugify(name: str, taken: set[str]) -> str:
     return slug
 
 
-def collect(sources: list[Path]) -> tuple[list[AppView], list[str]]:
-    """Read every report and fix summary under `sources`.
+@dataclass
+class Site:
+    views: list[AppView]
+    problems: list[str]
+    scans: list[dict]           # one per scan report, oldest first: generated_at, target_sdk, apps
 
-    When an app shows up in more than one report, the newest scan wins. Fix summaries
-    attach to the app with the same name, newest-first by file order.
+
+def collect(sources: list[Path]) -> tuple[list[AppView], list[str]]:
+    site = collect_site(sources)
+    return site.views, site.problems
+
+
+def collect_site(sources: list[Path], screenshots: list[Path] | None = None) -> Site:
+    """Read every report and fix summary under `sources`, and screenshots by app name.
+
+    When an app shows up in more than one report, the newest scan is the one shown and
+    the older ones make its history. Fix summaries attach to the app with the same name.
+    Screenshots are images in `<folder>/<app name>/`, from each folder in `screenshots`
+    and from a `screenshots` folder inside each source.
     """
     views: dict[str, AppView] = {}
-    summaries: list[tuple[dict, str]] = []
+    summaries: list[dict] = []
+    scans: dict[tuple[str, str], dict] = {}
     problems: list[str] = []
+    shot_roots = list(screenshots or [])
     for source in sources:
         if not source.exists():
             problems.append(f"{source} does not exist")
             continue
-        files = _json_files(source)
+        if source.is_dir() and (source / "screenshots").is_dir():
+            shot_roots.append(source / "screenshots")
         found = False
-        for path in files:
+        for path in _json_files(source):
             data = _load_json(path)
             if _is_report(data):
                 found = True
+                when = data.get("generated_at", "")
+                scan = scans.setdefault((when, str(path.resolve())), {
+                    "generated_at": when, "target_sdk": data.get("target_sdk"), "apps": {}})
                 for app in data["apps"]:
-                    view = AppView(app, data.get("generated_at", ""), data.get("target_sdk"), path.name)
+                    scan["apps"][app["name"]] = app
+                    view = AppView(app, when, data.get("target_sdk"), path.name)
                     old = views.get(app["name"])
                     if old is None or view.generated_at >= old.generated_at:
                         views[app["name"]] = view
             elif _is_fix_summary(data):
                 found = True
-                summaries.append((data, str(path)))
+                summaries.append(data)
         if not found:
             problems.append(f"no report.json or fix summary found in {source}")
     by_tail = {Path(name).name: name for name in views}
-    for data, _path in summaries:
+    for data in summaries:
         run = {k: data.get(k) for k in ("provider", "model", "tokens")}
         for entry in data["apps"]:
             name = entry.get("app", "")
@@ -152,6 +186,7 @@ def collect(sources: list[Path]) -> tuple[list[AppView], list[str]]:
                 problems.append(f"fix summary names {name!r}, which no report covers")
                 continue
             views[key].fixes, views[key].run = entry, run
+    ordered = sorted(scans.values(), key=lambda x: x["generated_at"])
     taken: set[str] = set()
     out = sorted(views.values(), key=lambda v: (READINESS_ORDER.index(v.report["readiness"])
                                                 if v.report["readiness"] in READINESS_ORDER else 99,
@@ -159,7 +194,29 @@ def collect(sources: list[Path]) -> tuple[list[AppView], list[str]]:
     for v in out:
         v.slug = slugify(v.name, taken)
         v.states = _states(v.fixes)
-    return out, problems
+        v.history = [{"generated_at": x["generated_at"], **x["apps"][v.name]}
+                     for x in ordered if v.name in x["apps"]]
+        v.shots = _find_shots(v.name, shot_roots)
+    return Site(out, problems, ordered)
+
+
+def _shot_key(path: Path) -> tuple[int, str]:
+    stem = path.stem.lower()
+    return (SHOT_ORDER.index(stem) if stem in SHOT_ORDER else len(SHOT_ORDER), stem)
+
+
+def _find_shots(name: str, roots: list[Path]) -> list[tuple[str, Path]]:
+    seen: dict[str, Path] = {}
+    for root in roots:
+        folder = root / name
+        # A name comes from a report, so it must not lead out of the screenshots folder.
+        if not folder.is_dir() or not folder.resolve().is_relative_to(root.resolve()) or folder == root:
+            continue
+        for p in sorted(folder.iterdir()):
+            if p.is_file() and p.suffix.lower() in IMAGE_TYPES and p.name not in seen:
+                seen[p.name] = p
+    return [(SHOT_CAPTION.get(p.stem.lower(), p.stem.replace("-", " ").replace("_", " ")), p)
+            for p in sorted(seen.values(), key=_shot_key)]
 
 
 def _page(title: str, body: str, root: str = "") -> str:
@@ -197,7 +254,7 @@ def _run_line(views: list[AppView]) -> str:
     return f"<ul>{''.join(lines)}</ul>"
 
 
-def render_portfolio(views: list[AppView], problems: list[str]) -> str:
+def render_portfolio(views: list[AppView], problems: list[str], scans: list[dict] | None = None) -> str:
     findings = [f for v in views for f in v.report["findings"]]
     sev = {s: sum(f["severity"] == s for f in findings) for s in SEVERITIES}
     fixed_rule = sum(v.count("rule") for v in views)
@@ -241,6 +298,7 @@ def render_portfolio(views: list[AppView], problems: list[str]) -> str:
 <tbody>{''.join(rows)}</tbody></table>
 <h2>Fix runs</h2>
 {_run_line(views)}
+{_portfolio_history(scans or [])}
 {warn}"""
     return _page(f"Portfolio readiness for target SDK {target}", body)
 
@@ -257,6 +315,66 @@ def _ai_block(fix: dict) -> str:
     return (f"<p><b>AI fix:</b> {_e(fix.get('summary'))}</p>"
             f"{'<p><b>Files:</b> ' + files + '</p>' if files else ''}"
             f"{'<ul>' + tries + '</ul>' if tries else ''}{fb}{diff}")
+
+
+def _date(stamp: str) -> str:
+    return _e(stamp[:16].replace("T", " ")) if stamp else "unknown"
+
+
+def _change(now: int, before: int | None) -> str:
+    """A table cell for a count of problems: red when it went up, green when it went down."""
+    if before is None or now == before:
+        return f"<td>{now}</td>"
+    cls, sign = ("up", "+") if now > before else ("down", "")
+    return f'<td class="{cls}">{now} ({sign}{now - before})</td>'
+
+
+def _portfolio_history(scans: list[dict]) -> str:
+    if len(scans) < 2:
+        return ""
+    rows, prev = [], None
+    for scan in scans:
+        apps = list(scan["apps"].values())
+        nums = {
+            "apps": len(apps),
+            "risk": sum(a["readiness"] in ("at-risk", "needs-work") for a in apps),
+            "high": sum(a["counts"]["high"] for a in apps),
+            "all": sum(len(a["findings"]) for a in apps),
+        }
+        p = prev or {}
+        rows.append(f"<tr><td>{_date(scan['generated_at'])}</td><td>{_e(scan.get('target_sdk'))}</td>"
+                    f"<td>{nums['apps']}</td>{_change(nums['risk'], p.get('risk'))}"
+                    f"{_change(nums['high'], p.get('high'))}{_change(nums['all'], p.get('all'))}</tr>")
+        prev = nums
+    return ("<h2>History</h2><p class=\"muted\">One row per scan, oldest first. Changes are against the "
+            "scan before.</p><table><thead><tr><th>Scanned</th><th>Target</th><th>Apps</th>"
+            "<th>At risk or needs work</th><th>High findings</th><th>All findings</th></tr></thead>"
+            f"<tbody>{''.join(rows)}</tbody></table>")
+
+
+def _app_history(v: AppView) -> str:
+    if len(v.history) < 2:
+        return ""
+    rows, prev = [], None
+    for h in v.history:
+        c = h["counts"]
+        p = prev or {}
+        rows.append(f"<tr><td>{_date(h['generated_at'])}</td>"
+                    f"<td><span class=\"pill {h['readiness']}\">{READINESS.get(h['readiness'], h['readiness'])}</span></td>"
+                    f"{_change(c['high'], p.get('high'))}{_change(c['medium'], p.get('medium'))}"
+                    f"{_change(c['low'], p.get('low'))}</tr>")
+        prev = c
+    return ("<h2>History</h2><table><thead><tr><th>Scanned</th><th>Readiness</th><th>High</th>"
+            f"<th>Medium</th><th>Low</th></tr></thead><tbody>{''.join(rows)}</tbody></table>")
+
+
+def _shots(v: AppView) -> str:
+    if not v.shots:
+        return ""
+    figs = "".join(f'<figure><a href="{v.slug}/{_e(quote(path.name))}"><img src="{v.slug}/{_e(quote(path.name))}" '
+                   f'alt="{_e(caption)}" loading="lazy"></a><figcaption>{_e(caption)}</figcaption></figure>'
+                   for caption, path in v.shots)
+    return f'<h2>Screenshots</h2><div class="shots">{figs}</div>'
 
 
 def render_app(v: AppView) -> str:
@@ -303,28 +421,42 @@ def render_app(v: AppView) -> str:
 <div class="tile"><b class="high">{v.count('human')}</b>need a human</div>
 </div>
 {checked}
+{_shots(v)}
 <h2>Findings</h2>
-{''.join(items)}"""
+{''.join(items)}
+{_app_history(v)}"""
     return _page(f"{v.name} · readiness", body, root="../")
 
 
-def build_site(sources: list[Path], out: Path) -> tuple[list[Path], list[str]]:
-    views, problems = collect(sources)
+def build_site(sources: list[Path], out: Path,
+               screenshots: list[Path] | None = None) -> tuple[list[Path], list[str]]:
+    site = collect_site(sources, screenshots)
+    views, problems = site.views, site.problems
     out.mkdir(parents=True, exist_ok=True)
     (out / "apps").mkdir(exist_ok=True)
     written = []
     style = out / "style.css"
     style.write_text(DASH_CSS, encoding="utf-8")
     index = out / "index.html"
-    index.write_text(render_portfolio(views, problems), encoding="utf-8")
+    index.write_text(render_portfolio(views, problems, site.scans), encoding="utf-8")
     written += [index, style]
     for v in views:
         page = out / "apps" / f"{v.slug}.html"
         page.write_text(render_app(v), encoding="utf-8")
         written.append(page)
+        if v.shots:
+            folder = out / "apps" / v.slug
+            folder.mkdir(exist_ok=True)
+            for _, shot in v.shots:
+                shutil.copyfile(shot, folder / shot.name)
     data = out / "data.json"
-    data.write_text(json.dumps({"apps": [{"name": v.name, "slug": v.slug, "readiness": v.report["readiness"],
-                                          "states": v.states, "source": v.source} for v in views],
-                                "problems": problems}, indent=2), encoding="utf-8")
+    data.write_text(json.dumps({
+        "apps": [{"name": v.name, "slug": v.slug, "readiness": v.report["readiness"], "states": v.states,
+                  "source": v.source, "screenshots": [f"apps/{v.slug}/{p.name}" for _, p in v.shots],
+                  "history": [{"generated_at": h["generated_at"], "readiness": h["readiness"],
+                               "counts": h["counts"]} for h in v.history]} for v in views],
+        "scans": [{"generated_at": x["generated_at"], "target_sdk": x["target_sdk"], "apps": sorted(x["apps"])}
+                  for x in site.scans],
+        "problems": problems}, indent=2), encoding="utf-8")
     written.append(data)
     return written, problems

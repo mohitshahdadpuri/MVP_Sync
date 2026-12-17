@@ -240,3 +240,43 @@ jobs:
           path: |
             shots
             sheets
+
+  dashboard:
+    # The evidence of this run as a dashboard: a scan of the demo apps as written, the
+    # AI fix results from the verified builds above, and the emulator screenshots.
+    needs: [ai-fix, screenshots]
+    if: ${{ always() && needs.ai-fix.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -e .
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ai-fix-*
+          path: artifacts
+      - name: Build the dashboard
+        run: |
+          apps="notes-xml notes-rn notes-compose notes-flutter"
+          mkdir -p work reports
+          for app in $apps; do cp -r "demo-apps/$app" "work/$app"; done
+          mvpsync scan work --target-sdk "$API_LEVEL" --out reports --quiet
+          shots=()
+          for app in $apps; do
+            summary="artifacts/ai-fix-$app/ai-summary.json"
+            # The fix ran on a copy named ai-fixed; file it under the app's own name.
+            if [ -f "$summary" ]; then
+              python -c 'import json,sys; d=json.load(open(sys.argv[1])); [a.update(app=sys.argv[2]) for a in d["apps"]]; json.dump(d, open(sys.argv[3], "w"))' \
+                "$summary" "$app" "reports/$app-fixes.json"
+            fi
+            if [ -d "artifacts/ai-fix-screenshots-$app/shots" ]; then
+              shots+=(--screenshots "artifacts/ai-fix-screenshots-$app/shots")
+            fi
+          done
+          mvpsync dashboard reports --out site "${shots[@]}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ai-fix-dashboard
+          path: site
