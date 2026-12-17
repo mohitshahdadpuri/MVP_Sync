@@ -222,6 +222,9 @@ def ai_fix_app(app: App, target_sdk: int, config: AiConfig, client: ModelClient,
     if not ok:
         # Not the AI's doing: don't spend tokens on an app that doesn't build yet.
         report.note = "The app didn't build before any AI edit, so no AI fix was tried. " + why.splitlines()[0]
+        log("  The app didn't build before any AI edit:")
+        for line in why.splitlines()[-40:]:
+            log(f"    | {line}")
         for f in candidates:
             report.ai_fixes.append(_give_up(app, f, target_sdk, "the app didn't build before the AI edits",
                                             [], log))
