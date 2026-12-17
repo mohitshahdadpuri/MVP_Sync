@@ -1,0 +1,25 @@
+{
+  "summary": "Added react-native-safe-area-context, wrapped the app in SafeAreaProvider and padded the notes screen by the safe-area insets, so the title and the Add button stay clear of the system bars while the brand colour still fills the area behind them.",
+  "edits": [
+    {
+      "file": "package.json",
+      "search": "    \"react\": \"19.3.0\",\n    \"react-native\": \"0.89.1\"\n",
+      "replace": "    \"react\": \"19.3.0\",\n    \"react-native\": \"0.89.1\",\n    \"react-native-safe-area-context\": \"5.11.1\"\n"
+    },
+    {
+      "file": "App.js",
+      "search": "import {Button, FlatList, StatusBar, StyleSheet, Text, View} from 'react-native';\n",
+      "replace": "import {Button, FlatList, StatusBar, StyleSheet, Text, View} from 'react-native';\nimport {\n  SafeAreaProvider,\n  useSafeAreaInsets,\n} from 'react-native-safe-area-context';\n"
+    },
+    {
+      "file": "App.js",
+      "search": "function App() {\n  const [notes, setNotes] = useState(() =>",
+      "replace": "function App() {\n  return (\n    <SafeAreaProvider>\n      <NotesScreen />\n    </SafeAreaProvider>\n  );\n}\n\nfunction NotesScreen() {\n  const insets = useSafeAreaInsets();\n  const [notes, setNotes] = useState(() =>"
+    },
+    {
+      "file": "App.js",
+      "search": "    <View style={styles.screen}>\n",
+      "replace": "    <View\n      style={[\n        styles.screen,\n        {\n          paddingTop: insets.top,\n          paddingBottom: insets.bottom,\n          paddingLeft: insets.left,\n          paddingRight: insets.right,\n        },\n      ]}>\n"
+    }
+  ]
+}

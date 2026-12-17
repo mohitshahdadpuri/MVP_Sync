@@ -1,7 +1,8 @@
 name: ai-fix-demo
 
 # Runs `mvpsync fix --ai` on the demo apps, builds and lints the result, and
-# screenshots it on an API 37 phone emulator.
+# screenshots it on an API 37 phone emulator next to the app as written and
+# the app with only its target SDK raised.
 #
 # By default it uses the fake model (canned replies in scripts/ai-fake-replies),
 # which proves the pipeline and costs nothing. A real model is called only when
@@ -28,7 +29,6 @@ concurrency:
 
 env:
   API_LEVEL: "37"
-  GRADLE_VERSION: "9.7.1"
 
 jobs:
   ai-fix:
@@ -41,7 +41,16 @@ jobs:
         include:
           - app: notes-xml
             pkg: com.example.notes
+            gradle: "9.7.1"
+            android: "."
+            node: false
+          - app: notes-rn
+            pkg: com.example.notesrn
+            gradle: "9.4.1"
+            android: android
+            node: true
     env:
+      ANDROID_DIR: ${{ matrix.android }}
       LIVE: ${{ github.event.action == 'labeled' && github.event.label.name == 'ai-fix' }}
     steps:
       - uses: actions/checkout@v4
@@ -55,15 +64,23 @@ jobs:
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: ${{ env.GRADLE_VERSION }}
+          gradle-version: ${{ matrix.gradle }}
+      - uses: actions/setup-node@v4
+        if: matrix.node
+        with:
+          node-version: "22"
 
-      - name: Build the app as it is
+      - name: Build the app as it is, and with only the SDK raised
         run: |
           mkdir -p work evidence
-          cp -r "demo-apps/${{ matrix.app }}" work/before
-          gradle -p work/before --no-daemon --console=plain assembleDebug > evidence/build-before.log 2>&1 \
-            || { tail -n 40 evidence/build-before.log; exit 1; }
-          cp work/before/app/build/outputs/apk/debug/app-debug.apk evidence/before.apk
+          for v in before bumped; do
+            cp -r "demo-apps/${{ matrix.app }}" "work/$v"
+            if [ "$v" = bumped ]; then mvpsync fix work/bumped --only SDK-001,SDK-002 --target-sdk "$API_LEVEL"; fi
+            if [ -f "work/$v/package.json" ]; then (cd "work/$v" && npm install --no-audit --no-fund); fi
+            gradle -p "work/$v/$ANDROID_DIR" --no-daemon --console=plain assembleDebug > "evidence/build-$v.log" 2>&1 \
+              || { tail -n 60 "evidence/build-$v.log"; exit 1; }
+            cp "work/$v/$ANDROID_DIR/app/build/outputs/apk/debug/app-debug.apk" "evidence/$v.apk"
+          done
 
       - name: AI fixes with the fake model
         if: env.LIVE != 'true'
@@ -89,7 +106,8 @@ jobs:
 
       - name: Check the result
         run: |
-          diff -ru "demo-apps/${{ matrix.app }}" work/ai-fixed -x build -x .gradle > evidence/ai-fix.diff || true
+          diff -ru "demo-apps/${{ matrix.app }}" work/ai-fixed -x build -x .gradle -x node_modules -x .cxx \
+            -x package-lock.json > evidence/ai-fix.diff || true
           cat evidence/ai-summary.md
           python - <<'PY'
           import json, os, sys
@@ -104,7 +122,7 @@ jobs:
           if os.environ["LIVE"] != "true" and any(f["status"] != "fixed" for f in fixes):
               sys.exit("the pipeline didn't land the canned fix")
           PY
-          cp work/ai-fixed/app/build/outputs/apk/debug/app-debug.apk evidence/ai-fixed.apk
+          cp "work/ai-fixed/$ANDROID_DIR/app/build/outputs/apk/debug/app-debug.apk" evidence/ai-fixed.apk
           mvpsync scan work/ai-fixed --target-sdk "$API_LEVEL" --quiet --out evidence/scan-ai-fixed
           {
             echo "## ${{ matrix.app }}: AI fixes ($([ "$LIVE" = true ] && echo 'real model' || echo 'fake model'))"
@@ -127,6 +145,8 @@ jobs:
         include:
           - app: notes-xml
             pkg: com.example.notes
+          - app: notes-rn
+            pkg: com.example.notesrn
     env:
       ANDROID_AVD_HOME: /home/runner/.android/avd
     steps:
@@ -157,7 +177,7 @@ jobs:
         env:
           INSTALL_FLAGS: -g
           PKG: ${{ matrix.pkg }}
-          VARIANTS: before ai-fixed
+          VARIANTS: before bumped ai-fixed
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
           emulator -avd demo -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot > emulator.log 2>&1 &
@@ -173,7 +193,8 @@ jobs:
       - name: Contact sheet
         run: |
           pip install pillow
-          python scripts/demo_contact_sheet.py shots sheets "before=Before: as written" "ai-fixed=After mvpsync fix --ai"
+          python scripts/demo_contact_sheet.py shots sheets "before=Before: as written" \
+            "bumped=Only SDK raised to 37" "ai-fixed=After mvpsync fix --ai"
           for f in sheets/*.png; do
             # Lets tools that can read job logs, but not artifact storage, see the evidence.
             echo "BEGIN-PNG $(basename "$f")"; base64 -w 0 "$f"; echo; echo "END-PNG"

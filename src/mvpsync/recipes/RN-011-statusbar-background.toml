@@ -12,3 +12,12 @@ docs = ["https://reactnative.dev/docs/statusbar"]
 kind = "wrapper"
 pattern = 'StatusBar[^>]*\bbackgroundColor\s*=|StatusBar\.setBackgroundColor\s*\('
 suffixes = [".js", ".jsx", ".ts", ".tsx"]
+
+[ai]
+app_types = ["react-native", "expo"]
+may_create = false
+context = ["App.tsx", "App.jsx", "App.ts", "App.js", "src/App.tsx", "src/App.jsx", "src/App.js"]
+guide = """Remove the backgroundColor prop (or the StatusBar.setBackgroundColor call) and keep \
+barStyle. The colour behind the status bar must then come from the app itself: the screen's own \
+background showing through above its top safe-area padding, or a view of that colour whose height \
+is the top inset. Don't add translucent; it has no effect once the app is drawn edge-to-edge."""

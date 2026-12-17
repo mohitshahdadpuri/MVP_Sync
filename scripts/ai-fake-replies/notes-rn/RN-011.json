@@ -1,0 +1,10 @@
+{
+  "summary": "Removed the StatusBar backgroundColor, which Android ignores from API 35; the screen's brand background now shows behind the status bar above its top inset padding.",
+  "edits": [
+    {
+      "file": "App.js",
+      "search": "<StatusBar backgroundColor={BRAND} barStyle=\"light-content\" />",
+      "replace": "<StatusBar barStyle=\"light-content\" />"
+    }
+  ]
+}

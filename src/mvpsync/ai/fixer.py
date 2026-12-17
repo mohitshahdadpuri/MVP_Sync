@@ -168,8 +168,12 @@ class Verifier:
             tasks.append("testDebugUnitTest")
         run_gradle = self._gradle(app) + ["--no-daemon", "--console=plain", *tasks]
         if app.app_type in ("react-native", "expo"):
-            install = [] if (app.root / "node_modules").is_dir() else [["npm", "install", "--no-audit", "--no-fund"]]
-            return install + [run_gradle]
+            # Always install: an AI fix may add a dependency to package.json.
+            cmds = [["npm", "install", "--no-audit", "--no-fund"]]
+            pkg = (app.root / "package.json")
+            if (app.root / "tsconfig.json").is_file() and pkg.is_file() and '"typescript"' in pkg.read_text():
+                cmds.append(["npx", "--no-install", "tsc", "--noEmit"])
+            return cmds + [run_gradle]
         if app.app_type == "flutter":
             return [["flutter", "pub", "get"], ["flutter", "build", "apk", "--debug"]]
         return [run_gradle]
@@ -287,6 +291,9 @@ def ai_fix_app(app: App, target_sdk: int, config: AiConfig, client: ModelClient,
     if not ok:
         # Not the AI's doing: don't spend tokens on an app that doesn't build yet.
         report.note = "The app didn't build before any AI edit, so no AI fix was tried. " + why.splitlines()[0]
+        log("  The app didn't build before any AI edit:")
+        for line in why.splitlines()[-40:]:
+            log(f"    | {line}")
         for f in candidates:
             report.ai_fixes.append(_give_up(app, f, target_sdk, "the app didn't build before the AI edits",
                                             [], log))

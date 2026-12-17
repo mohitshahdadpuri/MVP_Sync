@@ -15,3 +15,15 @@ kind = "absent"
 in = ["wrapper", "package"]
 patterns = ['SafeAreaView', 'SafeAreaProvider', 'useSafeAreaInsets', 'react-native-safe-area-context',
             'react-native-edge-to-edge']
+
+[ai]
+app_types = ["react-native", "expo"]
+may_create = false
+context = ["App.tsx", "App.jsx", "App.ts", "App.js", "src/App.tsx", "src/App.jsx", "src/App.js",
+           "index.js", "index.tsx", "package.json"]
+guide = """Use react-native-safe-area-context (don't use SafeAreaView from react-native itself: \
+it's deprecated and does nothing on Android). If package.json doesn't list it, add \
+"react-native-safe-area-context": "5.11.1" to "dependencies", keeping the file's order and \
+formatting. Wrap the root component in <SafeAreaProvider>, and pad the root screen with \
+useSafeAreaInsets() (top, bottom, left and right) from a component inside the provider, so its \
+background still shows behind the system bars but its content stays clear of them."""
