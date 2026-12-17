@@ -2,7 +2,9 @@
  * Notes: a small React Native demo app for MVP_Sync's AI fixes.
  *
  * Written the way many apps were before API 35: no safe-area handling, and the
- * status bar coloured from JavaScript. Once the app targets API 35 or later it is
+ * status bar coloured from JavaScript. (Plain JavaScript on purpose: React Native
+ * 0.89's TypeScript types no longer have StatusBar's backgroundColor, so in a
+ * TypeScript app the same code wouldn't type-check.) Once the app targets API 35 or later it is
  * drawn edge-to-edge, so the title slides under the status bar and the Add button
  * under the navigation bar.
  */
