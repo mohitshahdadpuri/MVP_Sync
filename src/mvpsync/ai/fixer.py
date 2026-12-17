@@ -156,8 +156,12 @@ class Verifier:
             tasks.append("testDebugUnitTest")
         run_gradle = gradle + ["--no-daemon", "--console=plain", *tasks]
         if app.app_type in ("react-native", "expo"):
-            install = [] if (app.root / "node_modules").is_dir() else [["npm", "install", "--no-audit", "--no-fund"]]
-            return install + [run_gradle]
+            # Always install: an AI fix may add a dependency to package.json.
+            cmds = [["npm", "install", "--no-audit", "--no-fund"]]
+            pkg = (app.root / "package.json")
+            if (app.root / "tsconfig.json").is_file() and pkg.is_file() and '"typescript"' in pkg.read_text():
+                cmds.append(["npx", "--no-install", "tsc", "--noEmit"])
+            return cmds + [run_gradle]
         if app.app_type == "flutter":
             return [["flutter", "pub", "get"], ["flutter", "build", "apk", "--debug"]]
         return [run_gradle]

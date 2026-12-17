@@ -20,7 +20,8 @@ For each app it:
 1. makes the rule fixes, holding back the ones the AI owns for this app type
    (for XML views apps, E2E-010);
 2. builds the app once (`assembleDebug lintDebug`, plus `testDebugUnitTest`
-   when the app has unit tests). If it doesn't build yet, no model is called;
+   when the app has unit tests; React Native apps run `npm install` and
+   `tsc --noEmit` first). If it doesn't build yet, no model is called;
 3. for each finding the AI may try, sends one prompt, checks and writes the
    edits, re-scans (the finding must be gone and no new high-severity finding
    may appear), then builds, lints and tests again;
@@ -62,8 +63,15 @@ the files the finding points at and the files matched by `context`. Build
 output, `node_modules`, hidden folders and any file over the size limits are
 left out, and the prompt says which files were left out.
 
-So far E2E-010 (no window insets handling) has an `[ai]` table, for XML views
-apps. React Native, Flutter and Compose follow in later steps.
+Recipes with an `[ai]` table so far:
+
+| Check | App types | What the AI does |
+|---|---|---|
+| E2E-010 no window insets handling | XML views | pads each activity's root view by the system bar insets |
+| RN-010 no safe-area handling | React Native, Expo | adds react-native-safe-area-context, a provider and inset padding |
+| RN-011 StatusBar background colour | React Native, Expo | removes the ignored colour; the screen shows behind the bar |
+
+Flutter and Compose follow in later steps.
 
 ## What a reply may change
 
