@@ -403,15 +403,19 @@ ORIENTATION_LOCKS = ["portrait", "reversePortrait", "sensorPortrait", "userPortr
 
 
 def fix_app(app: App, target_sdk: int, only: set[str] | None = None,
-            dry_run: bool = False) -> tuple[list[FixResult], list[Finding], Editor]:
-    """Apply the safe fixes. Returns (results, findings left for review, editor)."""
+            dry_run: bool = False, skip: set[str] | None = None,
+            ) -> tuple[list[FixResult], list[Finding], Editor]:
+    """Apply the safe fixes. Returns (results, findings left for review, editor).
+
+    `skip` holds back the rule fix for these ids (the AI fixer tries them first).
+    """
     findings = run_checks(app, target_sdk, load_recipes())
     ed = Editor(app.root, dry_run)
     results: list[FixResult] = []
     left: list[Finding] = []
     primary = app.primary
     for f in findings:
-        if f.id not in FIXABLE or (only and f.id not in only):
+        if f.id not in FIXABLE or (only and f.id not in only) or (skip and f.id in skip):
             left.append(f)
             continue
         if f.id == "SDK-001":

@@ -29,6 +29,15 @@ def build_parser() -> argparse.ArgumentParser:
     fix.add_argument("--only", default="", help="comma-separated check ids to fix, e.g. SDK-001,SDK-002")
     fix.add_argument("--dry-run", action="store_true", help="show what would change without writing")
     fix.add_argument("--summary", type=Path, help="also write a markdown summary of the fixes here")
+    ai = fix.add_argument_group("AI fixes", "let a model fix what the rules leave for review")
+    ai.add_argument("--ai", action="store_true", help="hand the findings left for review to a model")
+    ai.add_argument("--print-prompts", action="store_true",
+                    help="with --ai: print what would be sent and a token estimate; send nothing")
+    ai.add_argument("--config", type=Path, help="settings file with an [ai] table (default ./mvpsync.toml)")
+    ai.add_argument("--provider", choices=("anthropic", "fake"), help="model provider (default anthropic)")
+    ai.add_argument("--model", help="model name (default claude-opus-5-5)")
+    ai.add_argument("--max-tokens", type=int, help="token cap for the whole run (input + output)")
+    ai.add_argument("--fake-replies", help="folder of canned replies for the fake provider")
     skill = sub.add_parser("skill", help="export the checks as an agent skill (SKILL.md + reference)")
     skill.add_argument("--out", type=Path, default=None,
                        help="folder to write the skill into (default: skills/android-target-sdk-upgrade)")
@@ -93,12 +102,40 @@ def cmd_fix(args: argparse.Namespace) -> int:
         print(f"error: no Android project found in {args.app}", file=sys.stderr)
         return 2
     only = {x.strip() for x in args.only.split(",") if x.strip()} or None
+    if args.print_prompts and not args.ai:
+        print("error: --print-prompts goes with --ai", file=sys.stderr)
+        return 2
+    config = None
+    if args.ai:
+        from mvpsync.ai.config import ConfigError, load_config
+        try:
+            config = load_config(args.config, provider=args.provider, model=args.model,
+                                 max_tokens=args.max_tokens, fake_replies=args.fake_replies)
+        except ConfigError as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 2
+        if not args.print_prompts:
+            print("error: only --ai --print-prompts is available so far; "
+                  "sending to a model comes in the next step", file=sys.stderr)
+            return 2
+        # Printing prompts must not change the app, so the rule fixes only plan.
+        args.dry_run = True
     md = []
+    previews = []
     for project in projects:
         app = detect_app(project, project.display_name(args.app))
         if not app.app_modules:
             continue
-        results, left, ed = fix_app(app, args.target_sdk, only=only, dry_run=args.dry_run)
+        skip = None
+        if config:
+            from mvpsync.ai.prompt import ai_owned
+            skip = ai_owned(app, run_checks(app, args.target_sdk, load_recipes()))
+        results, left, ed = fix_app(app, args.target_sdk, only=only, dry_run=args.dry_run, skip=skip)
+        if config:
+            from mvpsync.ai.fixer import preview
+            previews += preview(app, [f for f in left if not only or f.id in only],
+                                config, args.target_sdk, overlay=ed.texts)
+            continue
         verb = "Would fix" if args.dry_run else "Fixed"
         print(f"{app.name}  [{app.type_label}]")
         md.append(f"### {app.name}\n")
@@ -117,6 +154,15 @@ def cmd_fix(args: argparse.Namespace) -> int:
                 md.append(f"- {f.id}: {f.recipe.title}. {f.recipe.fix}")
         print()
         md.append("")
+    if config:
+        from mvpsync.ai.fixer import print_prompts
+        if not previews:
+            print("No findings for the AI to fix.")
+            return 0
+        budget = print_prompts(previews, config)
+        print(f"{len(previews)} prompt(s), about {budget.input_tokens:,} input tokens; "
+              f"cap for a run is {config.max_tokens:,}. Nothing was sent.")
+        return 0
     if args.summary:
         args.summary.write_text("\n".join(md) + "\n", encoding="utf-8")
     return 0

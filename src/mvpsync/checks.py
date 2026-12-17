@@ -41,6 +41,9 @@ COMMENT_OR_IMPORT = re.compile(r"^(?:import\s|package\s|//|/\*|\*|#include)")
 WRAPPER_SUFFIXES = (".js", ".jsx", ".ts", ".tsx", ".dart", ".css", ".scss", ".html", ".vue")
 
 
+AI_KEYS = {"app_types", "replaces_rule", "may_create", "context", "guide"}
+
+
 class RecipeError(ValueError):
     pass
 
@@ -60,6 +63,8 @@ class Recipe:
     unless: list[dict] = field(default_factory=list)
     combine: str = "any"
     docs: list[str] = field(default_factory=list)
+    # Optional [ai] table: lets `mvpsync fix --ai` try this finding (see mvpsync.ai.prompt).
+    ai: dict = field(default_factory=dict)
     path: Path | None = None
 
     @classmethod
@@ -76,7 +81,8 @@ class Recipe:
                 severity=data["severity"], autofix=data["autofix"], summary=data["summary"],
                 fix=data["fix"], matches=data["match"], confidence=data.get("confidence", "certain"),
                 app_types=data.get("app_types", []), unless=data.get("unless", []),
-                combine=data.get("combine", "any"), docs=data.get("docs", []), path=path)
+                combine=data.get("combine", "any"), docs=data.get("docs", []),
+                ai=data.get("ai", {}), path=path)
         r.validate()
         return r
 
@@ -90,6 +96,13 @@ class Recipe:
             raise RecipeError(f"{name}: confidence must be one of {CONFIDENCE}")
         if self.combine not in ("any", "all"):
             raise RecipeError(f"{name}: combine must be 'any' or 'all'")
+        if self.ai:
+            unknown = set(self.ai) - AI_KEYS
+            if unknown:
+                raise RecipeError(f"{name}: unknown [ai] key(s): {', '.join(sorted(unknown))}")
+            for key in ("app_types", "context"):
+                if not isinstance(self.ai.get(key, []), list):
+                    raise RecipeError(f"{name}: [ai] {key} must be a list")
         for m in self.matches + self.unless:
             if m.get("kind") not in KINDS:
                 raise RecipeError(f"{name}: unknown match kind {m.get('kind')!r}")

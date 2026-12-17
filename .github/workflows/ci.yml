@@ -23,6 +23,8 @@ jobs:
       - run: pytest -q
       - name: Smoke-test the CLI on the fixture portfolio
         run: mvpsync scan tests/fixtures/portfolio --out reports
+      - name: Preview the AI fix prompts for the demo app (sends nothing)
+        run: mvpsync fix demo-apps/notes-xml --ai --print-prompts | tail -n 1
       - name: Upload the sample report
         if: matrix.python-version == '3.13'
         uses: actions/upload-artifact@v4

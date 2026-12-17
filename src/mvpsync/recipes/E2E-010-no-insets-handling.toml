@@ -17,3 +17,24 @@ patterns = ['enableEdgeToEdge', 'setDecorFitsSystemWindows', 'setOnApplyWindowIn
             'WindowInsetsCompat', 'WindowInsets\b', 'fitsSystemWindows', 'windowInsetsPadding',
             'safeDrawing', 'systemBarsPadding', 'statusBarsPadding', 'navigationBarsPadding',
             '\bScaffold\s*\(', 'imePadding', 'consumeWindowInsets', 'safeContent']
+
+# AI fixes (mvpsync fix --ai). For XML views apps the AI writes the real fix:
+# edge-to-edge in each activity and insets padding on its root view.
+[ai]
+app_types = ["xml-views"]
+replaces_rule = true
+may_create = false
+context = ["**/src/main/AndroidManifest.xml", "**/src/main/java/**/*Activity.java",
+           "**/src/main/java/**/*Activity.kt", "**/src/main/res/layout/activity_*.xml",
+           "**/src/main/res/values/themes.xml", "**/src/main/res/values/styles.xml",
+           "**/build.gradle", "**/build.gradle.kts", "gradle/libs.versions.toml"]
+guide = """Target SDK 35+ draws every screen edge-to-edge, so pad each activity's root \
+view by the system bar and display cutout insets, adding them to the view's existing padding \
+(read that padding once, outside the listener). Give the root view an android:id if it has none. \
+If the activity extends ComponentActivity or AppCompatActivity, call EdgeToEdge.enable(this) \
+(Java) or enableEdgeToEdge() (Kotlin) before setContentView, and use \
+ViewCompat.setOnApplyWindowInsetsListener with WindowInsetsCompat.Type.systemBars() | \
+WindowInsetsCompat.Type.displayCutout(). If it extends the platform android.app.Activity and the \
+app has no androidx dependencies, don't add any: use View.setOnApplyWindowInsetsListener with \
+WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() when minSdk is 30 or more. \
+Don't use fitsSystemWindows, and don't change SDK, plugin or dependency versions."""
