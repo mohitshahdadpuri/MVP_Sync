@@ -138,9 +138,60 @@ def test_default_verify_commands(tmp_path):
     app = demo(tmp_path)
     [cmd] = Verifier().default_commands(app)
     assert cmd[:3] == ["gradle", "-p", str(app.android_root)]
-    assert cmd[-2:] == ["assembleDebug", "lintDebug"]
+    assert cmd[-1] == "assembleDebug" and "lintDebug" not in cmd
+    assert Verifier().lint_command(app)[-1] == "lintDebug"
+    assert Verifier([py("pass")]).lint_command(app) is None
     (app.android_root / "gradlew").write_text("#!/bin/sh\n")
     assert Verifier().default_commands(app)[0][0] == str(app.android_root / "gradlew")
+
+
+def fake_gradlew(app, lint_lines_file):
+    """A gradlew that builds nothing and writes the lint report from a file the test controls."""
+    report = app.modules[0].path / "build" / "intermediates" / "lint" / "lint-results-debug.txt"
+    script = app.android_root / "gradlew"
+    script.write_text(f"""#!/bin/sh
+case "$*" in
+  *lintDebug*)
+    mkdir -p "{report.parent}"
+    sed "s#ROOT#{app.root.resolve()}#" "{lint_lines_file}" > "{report}"
+    if grep -q ': Error: ' "{report}"; then exit 1; fi ;;
+esac
+exit 0
+""")
+    script.chmod(0o755)
+
+
+def test_lint_errors_already_there_dont_block_a_fix(tmp_path):
+    app = demo(tmp_path)
+    lines = tmp_path / "lint.txt"
+    lines.write_text("ROOT/app/src/main/java/Main.kt:60: Error: onBackPressed is no longer called "
+                     "[GestureBackNavigation]\nROOT/app/x.xml:3: Warning: meh [Something]\n")
+    fake_gradlew(app, lines)
+    report, _, _ = run(app, [GOOD], Verifier(log=lambda s: None))
+    [ai] = report.ai_fixes
+    assert ai.status == "fixed"
+    assert "Lint already reported 1 error(s)" in report.note and "GestureBackNavigation" in report.note
+
+
+def test_a_new_lint_error_fails_the_fix(tmp_path):
+    app = demo(tmp_path)
+    lines = tmp_path / "lint.txt"
+    lines.write_text("")
+    fake_gradlew(app, lines)
+    verifier = Verifier(log=lambda s: None)
+    assert verifier.run(app, record_lint=True) == (True, "")
+    lines.write_text("ROOT/app/src/main/res/layout/activity_main.xml:7: Error: bad inset [NewIssue]\n")
+    ok, why = verifier.run(app)
+    assert not ok and "1 new error(s): NewIssue in app/src/main/res/layout/activity_main.xml" in why
+
+
+def test_lint_that_fails_without_a_report_fails(tmp_path):
+    app = demo(tmp_path)
+    script = app.android_root / "gradlew"
+    script.write_text('#!/bin/sh\ncase "$*" in *lintDebug*) echo boom; exit 1 ;; esac\nexit 0\n')
+    script.chmod(0o755)
+    ok, why = Verifier(log=lambda s: None).run(app, record_lint=True)
+    assert not ok and "without a lint report" in why and "boom" in why
 
 
 def test_cli_ai_fix_with_fake_model(tmp_path, capsys):

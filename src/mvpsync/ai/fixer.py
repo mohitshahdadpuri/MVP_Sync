@@ -69,7 +69,13 @@ def print_prompts(previews: list[PromptPreview], config: AiConfig,
 # A fix that fails is undone and goes back once with its error. If it still
 # fails it's marked for a human, and the rule fix (where there is one) is
 # applied instead, so the app is never left worse than `mvpsync fix` alone.
+#
+# Lint runs on its own after the build. The errors it finds in the baseline check
+# are remembered, and a fix fails lint only if it adds an error. Otherwise an app
+# whose lint already flags the very gap the AI is fixing (onBackPressed under
+# API 36, say) could never get a fix through.
 
+import re
 import shlex
 import subprocess
 import time
@@ -131,6 +137,9 @@ class AppFixReport:
                 "left": self.left, "verified_by": self.verified_by, "note": self.note}
 
 
+LINT_ERROR = re.compile(r"^(?P<file>[^\n]+?)(?::\d+)?: (?:Error|Fatal): .*\[(?P<id>[A-Za-z0-9_]+)\]\s*$")
+
+
 class Verifier:
     """Builds, lints and tests an app. `commands` replaces the defaults for its type."""
 
@@ -140,6 +149,7 @@ class Verifier:
         self.build = build
         self.timeout = timeout
         self.log = log
+        self.lint_baseline: set[tuple[str, str]] | None = None
 
     @property
     def label(self) -> str:
@@ -147,14 +157,16 @@ class Verifier:
             return "re-scan only (build skipped)"
         return "custom commands and re-scan" if self.commands else "build, lint, unit tests and re-scan"
 
-    def default_commands(self, app: App) -> list[list[str]]:
+    def _gradle(self, app: App) -> list[str]:
         android = app.android_root
         gradlew = android / "gradlew"
-        gradle = [str(gradlew)] if gradlew.is_file() else ["gradle", "-p", str(android)]
-        tasks = ["assembleDebug", "lintDebug"]
+        return [str(gradlew)] if gradlew.is_file() else ["gradle", "-p", str(android)]
+
+    def default_commands(self, app: App) -> list[list[str]]:
+        tasks = ["assembleDebug"]
         if any((m.path / "src" / "test").is_dir() for m in app.modules):
             tasks.append("testDebugUnitTest")
-        run_gradle = gradle + ["--no-daemon", "--console=plain", *tasks]
+        run_gradle = self._gradle(app) + ["--no-daemon", "--console=plain", *tasks]
         if app.app_type in ("react-native", "expo"):
             install = [] if (app.root / "node_modules").is_dir() else [["npm", "install", "--no-audit", "--no-fund"]]
             return install + [run_gradle]
@@ -162,25 +174,88 @@ class Verifier:
             return [["flutter", "pub", "get"], ["flutter", "build", "apk", "--debug"]]
         return [run_gradle]
 
-    def run(self, app: App) -> tuple[bool, str]:
+    def lint_command(self, app: App) -> list[str] | None:
+        """Android lint, run after the build; None where the type has no Gradle lint step."""
+        if self.commands or app.app_type == "flutter":
+            return None
+        return self._gradle(app) + ["--no-daemon", "--console=plain", "lintDebug"]
+
+    def _exec(self, cmd: list[str], cwd: Path):
+        self.log(f"    $ {' '.join(cmd)}")
+        start = time.monotonic()
+        try:
+            p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=self.timeout)
+        except FileNotFoundError:
+            return None, f"{cmd[0]}: command not found"
+        except subprocess.TimeoutExpired:
+            return None, f"{' '.join(cmd)} took longer than {self.timeout}s"
+        self.log(f"      exit {p.returncode} after {time.monotonic() - start:.0f}s")
+        return p, ""
+
+    def run(self, app: App, record_lint: bool = False) -> tuple[bool, str]:
+        """Build, test and lint. With `record_lint`, remember lint's errors as the baseline."""
         if not self.build:
             return True, ""
         cmds: list = [shlex.split(c) for c in self.commands] if self.commands else self.default_commands(app)
         cwd = app.android_root if (not self.commands and app.app_type in NATIVE) else app.root
         for cmd in cmds:
-            self.log(f"    $ {' '.join(cmd)}")
-            start = time.monotonic()
-            try:
-                p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=self.timeout)
-            except FileNotFoundError:
-                return False, f"{cmd[0]}: command not found"
-            except subprocess.TimeoutExpired:
-                return False, f"{' '.join(cmd)} took longer than {self.timeout}s"
-            self.log(f"      exit {p.returncode} after {time.monotonic() - start:.0f}s")
+            p, why = self._exec(cmd, cwd)
+            if p is None:
+                return False, why
             if p.returncode != 0:
                 tail = (p.stdout + p.stderr)[-6000:]
                 return False, f"{' '.join(cmd)} failed (exit {p.returncode}):\n{tail}"
+        lint = self.lint_command(app)
+        if lint is None:
+            return True, ""
+        return self._lint(app, lint, record_lint)
+
+    def _lint(self, app: App, cmd: list[str], record: bool) -> tuple[bool, str]:
+        for report in lint_reports(app):
+            report.unlink()
+        p, why = self._exec(cmd, app.android_root)
+        if p is None:
+            return False, why
+        errors = lint_errors(app)
+        if p.returncode != 0 and not errors:
+            tail = (p.stdout + p.stderr)[-6000:]
+            return False, f"{' '.join(cmd)} failed (exit {p.returncode}) without a lint report:\n{tail}"
+        if record or self.lint_baseline is None:
+            self.lint_baseline = errors
+            if errors:
+                self.log(f"      lint already reports {len(errors)} error(s); only new ones will fail a fix")
+            return True, ""
+        new = sorted(errors - self.lint_baseline)
+        if new:
+            listed = ", ".join(f"{issue} in {file}" for file, issue in new[:5])
+            tail = (p.stdout + p.stderr)[-6000:]
+            return False, f"lint found {len(new)} new error(s): {listed}\n{tail}"
         return True, ""
+
+
+def lint_reports(app: App) -> list[Path]:
+    found: list[Path] = []
+    for m in app.modules:
+        build = m.path / "build"
+        if build.is_dir():
+            found += [p for p in build.rglob("lint-results*.txt") if p.is_file()]
+    return found
+
+
+def lint_errors(app: App) -> set[tuple[str, str]]:
+    """(file relative to the app, issue id) for every lint error in the text reports."""
+    errors: set[tuple[str, str]] = set()
+    root = str(app.root.resolve())
+    for report in lint_reports(app):
+        for line in report.read_text(encoding="utf-8", errors="replace").splitlines():
+            m = LINT_ERROR.match(line.strip())
+            if not m:
+                continue
+            file = m["file"]
+            if file.startswith(root):
+                file = file[len(root):].lstrip("/\\")
+            errors.add((file, m["id"]))
+    return errors
 
 
 def _rescan(app: App, finding_id: str, baseline: set[str], target_sdk: int) -> str | None:
@@ -208,7 +283,7 @@ def ai_fix_app(app: App, target_sdk: int, config: AiConfig, client: ModelClient,
     if not candidates:
         return report
 
-    ok, why = verifier.run(app)
+    ok, why = verifier.run(app, record_lint=True)
     if not ok:
         # Not the AI's doing: don't spend tokens on an app that doesn't build yet.
         report.note = "The app didn't build before any AI edit, so no AI fix was tried. " + why.splitlines()[0]
@@ -217,6 +292,10 @@ def ai_fix_app(app: App, target_sdk: int, config: AiConfig, client: ModelClient,
                                             [], log))
         return report
 
+    if verifier.lint_baseline:
+        issues = ", ".join(sorted({issue for _, issue in verifier.lint_baseline}))
+        report.note = (f"Lint already reported {len(verifier.lint_baseline)} error(s) before the AI edits "
+                       f"({issues}); an AI fix failed lint only if it added one.")
     for f in candidates:
         log(f"  AI fix {f.id}: {f.recipe.title}")
         report.ai_fixes.append(_fix_one(app, f, target_sdk, config, client, budget, verifier, log))
