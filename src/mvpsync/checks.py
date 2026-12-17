@@ -41,7 +41,7 @@ COMMENT_OR_IMPORT = re.compile(r"^(?:import\s|package\s|//|/\*|\*|#include)")
 WRAPPER_SUFFIXES = (".js", ".jsx", ".ts", ".tsx", ".dart", ".css", ".scss", ".html", ".vue")
 
 
-AI_KEYS = {"app_types", "replaces_rule", "may_create", "context", "guide"}
+AI_KEYS = {"app_types", "replaces_rule", "may_create", "context", "guide", "by_type"}
 
 
 class RecipeError(ValueError):
@@ -103,6 +103,16 @@ class Recipe:
             for key in ("app_types", "context"):
                 if not isinstance(self.ai.get(key, []), list):
                     raise RecipeError(f"{name}: [ai] {key} must be a list")
+            by_type = self.ai.get("by_type", {})
+            if not isinstance(by_type, dict):
+                raise RecipeError(f"{name}: [ai] by_type must be a table of app types")
+            for app_type, table in by_type.items():
+                bad = set(table) - (AI_KEYS - {"app_types", "by_type"}) if isinstance(table, dict) else {"?"}
+                if bad:
+                    raise RecipeError(f"{name}: [ai.by_type.{app_type}] has unknown key(s): "
+                                      f"{', '.join(sorted(bad))}")
+                if not isinstance(table.get("context", []), list):
+                    raise RecipeError(f"{name}: [ai.by_type.{app_type}] context must be a list")
         for m in self.matches + self.unless:
             if m.get("kind") not in KINDS:
                 raise RecipeError(f"{name}: unknown match kind {m.get('kind')!r}")

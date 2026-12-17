@@ -9,6 +9,9 @@ A recipe opts in to AI fixes with an `[ai]` table:
     context = ["**/src/main/AndroidManifest.xml", "**/*Activity.java"]
     guide = "How to fix it well for this kind of app."
 
+    [ai.by_type.compose]             # settings for one app type, over the ones above;
+    guide = "How to fix it in Compose."  # also lets the AI try that app type
+
 The prompt holds the files a finding points at, then the recipe's `context`
 globs, skipping build output and anything over the size limits in the config.
 """
@@ -51,22 +54,29 @@ class Context:
         return sum(len(t) for _, t in self.files)
 
 
-def ai_settings(finding: Finding) -> dict:
-    return getattr(finding.recipe, "ai", None) or {}
+def ai_settings(finding: Finding, app: App | None = None) -> dict:
+    """The recipe's [ai] settings, with its [ai.by_type.<app type>] table on top for `app`."""
+    ai = getattr(finding.recipe, "ai", None) or {}
+    settings = {k: v for k, v in ai.items() if k != "by_type"}
+    if app is not None:
+        settings.update((ai.get("by_type") or {}).get(app.app_type) or {})
+    return settings
 
 
 def applies(finding: Finding, app: App) -> bool:
     """Is this finding one the AI may try on this kind of app?"""
-    ai = ai_settings(finding)
+    ai = getattr(finding.recipe, "ai", None) or {}
     if not ai:
         return False
-    types = ai.get("app_types") or finding.recipe.app_types
+    types = set(ai.get("app_types") or []) | set(ai.get("by_type") or {})
+    if not types:
+        types = set(finding.recipe.app_types)
     return not types or app.app_type in types
 
 
 def ai_owned(app: App, findings: list[Finding]) -> set[str]:
     """Recipe ids whose rule-based fix should wait for the AI on this app."""
-    return {f.id for f in findings if applies(f, app) and ai_settings(f).get("replaces_rule")}
+    return {f.id for f in findings if applies(f, app) and ai_settings(f, app).get("replaces_rule")}
 
 
 def _skipped_dir(rel: Path) -> bool:
@@ -83,7 +93,7 @@ def gather_context(app: App, finding: Finding, config: AiConfig,
         p = root / loc.file
         if p.is_file():
             wanted.append(p)
-    for pattern in ai_settings(finding).get("context", []):
+    for pattern in ai_settings(finding, app).get("context", []):
         for p in sorted(root.glob(pattern)):
             if p.is_file() and not _skipped_dir(p.relative_to(root)):
                 wanted.append(p)
@@ -120,7 +130,7 @@ def _fence(path: str) -> str:
 def build_prompt(app: App, finding: Finding, ctx: Context, target_sdk: int,
                  previous: str | None = None) -> str:
     r = finding.recipe
-    ai = ai_settings(finding)
+    ai = ai_settings(finding, app)
     lines = [
         f"App: {app.name} ({app.type_label}), upgrading to target SDK {target_sdk}.",
         "",

@@ -53,6 +53,13 @@ jobs:
             apk: android/app/build/outputs/apk/debug/app-debug.apk
             node: true
             flutter: false
+          - app: notes-compose
+            pkg: com.example.notescompose
+            gradle: "9.7.1"
+            android: "."
+            apk: app/build/outputs/apk/debug/app-debug.apk
+            node: false
+            flutter: false
           - app: notes-flutter
             pkg: com.example.notes_flutter
             gradle: "9.5.0"
@@ -170,6 +177,8 @@ jobs:
             pkg: com.example.notes
           - app: notes-rn
             pkg: com.example.notesrn
+          - app: notes-compose
+            pkg: com.example.notescompose
           - app: notes-flutter
             pkg: com.example.notes_flutter
     env:

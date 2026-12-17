@@ -11,3 +11,18 @@ docs = ["https://developer.android.com/about/versions/16/behavior-changes-16#pre
 [[match]]
 kind = "code"
 pattern = '\bfun\s+onBackPressed\s*\(|\bvoid\s+onBackPressed\s*\('
+
+# AI fixes (mvpsync fix --ai): for Compose apps, move the back logic into BackHandler.
+[ai]
+app_types = ["compose"]
+may_create = false
+context = ["**/src/main/java/**/*Activity.kt", "**/src/main/java/**/*Screen.kt",
+           "**/build.gradle.kts", "**/build.gradle", "gradle/libs.versions.toml"]
+guide = """Remove the onBackPressed() override and move its logic into a \
+BackHandler(enabled = ...) { ... } (androidx.activity.compose.BackHandler) inside the \
+composition, enabled only while there is something for Back to undo (an open item, a dialog, a \
+draft), so the system's own back, and the predictive back animation, apply the rest of the \
+time. Keep the same behaviour, and drop the super.onBackPressed() branch: with BackHandler \
+disabled the activity finishes as usual. If the logic can't run in a composable, use \
+onBackPressedDispatcher.addCallback with an OnBackPressedCallback whose isEnabled follows the \
+same state. Don't add dependencies: activity-compose already has BackHandler."""

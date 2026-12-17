@@ -38,3 +38,19 @@ WindowInsetsCompat.Type.displayCutout(). If it extends the platform android.app.
 app has no androidx dependencies, don't add any: use View.setOnApplyWindowInsetsListener with \
 WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() when minSdk is 30 or more. \
 Don't use fitsSystemWindows, and don't change SDK, plugin or dependency versions."""
+
+# For Compose apps the AI turns on edge-to-edge and pads the screens with insets.
+[ai.by_type.compose]
+replaces_rule = true
+may_create = false
+context = ["**/src/main/AndroidManifest.xml", "**/src/main/java/**/*Activity.kt",
+           "**/src/main/java/**/*Screen.kt", "**/src/main/java/**/ui/theme/*.kt",
+           "**/build.gradle.kts", "**/build.gradle", "gradle/libs.versions.toml"]
+guide = """Call enableEdgeToEdge() (androidx.activity.enableEdgeToEdge) in each ComponentActivity \
+before setContent. Then keep every screen's content clear of the system bars and display cutout: \
+use Scaffold's innerPadding where a screen already has a Scaffold, otherwise \
+Modifier.windowInsetsPadding(WindowInsets.safeDrawing...) on the content, with WindowInsetsSides \
+to split the insets where a background or a bottom bar should still reach the screen edge. Put \
+the inset padding after .background(...) in the modifier chain, so the screen's colour still \
+shows behind the bars. Don't add dependencies or change versions: activity-compose and \
+foundation already have these APIs."""

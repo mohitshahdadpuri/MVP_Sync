@@ -75,12 +75,15 @@ Recipes with an `[ai]` table so far:
 | Check | App types | What the AI does |
 |---|---|---|
 | E2E-010 no window insets handling | XML views | pads each activity's root view by the system bar insets |
+| E2E-010 no window insets handling | Compose | turns on edge-to-edge and pads each screen with WindowInsets.safeDrawing |
+| PB-001 onBackPressed() no longer called | Compose | moves the back logic into a BackHandler enabled only when needed |
 | RN-010 no safe-area handling | React Native, Expo | adds react-native-safe-area-context, a provider and inset padding |
 | RN-011 StatusBar background colour | React Native, Expo | removes the ignored colour; the screen shows behind the bar |
 | FL-010 no safe-area handling | Flutter | wraps screens without an AppBar in SafeArea or pads them by the insets |
 | FL-011 system bar colours from Dart | Flutter | removes the ignored colours and keeps the icon brightness |
 
-Compose follows in a later step.
+A recipe can give one app type its own settings with an `[ai.by_type.<app type>]`
+table (E2E-010 does this for Compose); it also lets the AI try that app type.
 
 ## What a reply may change
 
