@@ -38,6 +38,12 @@ def build_parser() -> argparse.ArgumentParser:
     ai.add_argument("--model", help="model name (default claude-opus-5-5)")
     ai.add_argument("--max-tokens", type=int, help="token cap for the whole run (input + output)")
     ai.add_argument("--fake-replies", help="folder of canned replies for the fake provider")
+    ai.add_argument("--verify-cmd", action="append",
+                    help="command that must pass after each AI fix, run in the app folder "
+                         "(repeatable; replaces the default build, lint and unit tests)")
+    ai.add_argument("--no-build", action="store_true",
+                    help="check AI fixes by re-scanning only, without building (the summary says so)")
+    ai.add_argument("--json", type=Path, help="with --ai: also write the results as JSON here")
     skill = sub.add_parser("skill", help="export the checks as an agent skill (SKILL.md + reference)")
     skill.add_argument("--out", type=Path, default=None,
                        help="folder to write the skill into (default: skills/android-target-sdk-upgrade)")
@@ -115,9 +121,10 @@ def cmd_fix(args: argparse.Namespace) -> int:
             print(f"error: {e}", file=sys.stderr)
             return 2
         if not args.print_prompts:
-            print("error: only --ai --print-prompts is available so far; "
-                  "sending to a model comes in the next step", file=sys.stderr)
-            return 2
+            if args.dry_run:
+                print("error: --ai changes files; use --ai --print-prompts to preview", file=sys.stderr)
+                return 2
+            return _cmd_ai_fix(args, projects, only, config)
         # Printing prompts must not change the app, so the rule fixes only plan.
         args.dry_run = True
     md = []
@@ -165,6 +172,44 @@ def cmd_fix(args: argparse.Namespace) -> int:
         return 0
     if args.summary:
         args.summary.write_text("\n".join(md) + "\n", encoding="utf-8")
+    return 0
+
+
+def _cmd_ai_fix(args, projects, only, config) -> int:
+    import json
+    from mvpsync.ai.budget import TokenBudget
+    from mvpsync.ai.client import ModelError, make_client
+    from mvpsync.ai.fixer import Verifier, ai_fix_app, run_summary, summary_markdown
+    try:
+        client = make_client(config)
+    except ModelError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    budget = TokenBudget(config.max_tokens)
+    verifier = Verifier(args.verify_cmd, build=not args.no_build)
+    who = "fake model" if config.provider == "fake" else config.model
+    print(f"AI fixes with {who}; token cap {config.max_tokens:,}; checked by {verifier.label}.\n")
+    reports = []
+    for project in projects:
+        app = detect_app(project, project.display_name(args.app))
+        if not app.app_modules:
+            continue
+        print(f"{app.name}  [{app.type_label}]")
+        r = ai_fix_app(app, args.target_sdk, config, client, budget, verifier, only=only)
+        reports.append(r)
+        for x in r.rule_fixes:
+            print(f"  {'Fixed' if x.applied else 'Not fixed':9} {x.id}: {x.note}")
+        for x in r.ai_fixes:
+            print(f"  {'AI fixed' if x.status == 'fixed' else 'Needs human':11} {x.id}: {x.summary}")
+        if r.note:
+            print(f"  {r.note}")
+        print()
+    print(f"Tokens: {budget.input_tokens:,} in, {budget.output_tokens:,} out in {budget.calls} call(s).")
+    if args.summary:
+        args.summary.write_text(summary_markdown(reports, config, budget), encoding="utf-8")
+    if args.json:
+        args.json.write_text(json.dumps(run_summary(reports, config, budget), indent=2) + "\n",
+                             encoding="utf-8")
     return 0
 
 

@@ -25,6 +25,7 @@ MVP 2 adds AI-written fixes and a dashboard, also one pull request each
 ([how AI fixes work](docs/ai-fixes.md)):
 
 1. AI fix groundwork: model client, settings, token cap, prompt preview, safe edits
+2. AI fixes for XML views apps: build, lint and re-scan after each fix, one retry, CI on the demo app
 
 ## Usage
 
@@ -38,6 +39,7 @@ mvpsync fix path/to/app --dry-run                 # show the safe fixes it would
 mvpsync fix path/to/app --summary fixes.md        # make them and write a summary
 mvpsync skill                                     # export the checks as an agent skill
 mvpsync fix path/to/app --ai --print-prompts      # show what an AI fix would send; sends nothing
+mvpsync fix path/to/app --ai --summary fixes.md   # rule fixes, then AI fixes checked by a build
 ```
 
 `mvpsync fix` only makes edits that need no judgment: raising the target and

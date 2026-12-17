@@ -1,0 +1,187 @@
+name: ai-fix-demo
+
+# Runs `mvpsync fix --ai` on the demo apps, builds and lints the result, and
+# screenshots it on an API 37 phone emulator.
+#
+# By default it uses the fake model (canned replies in scripts/ai-fake-replies),
+# which proves the pipeline and costs nothing. A real model is called only when
+# someone adds the `ai-fix` label to a pull request, and only if the repository
+# has an ANTHROPIC_API_KEY Actions secret. The token cap for that run comes from
+# the MVPSYNC_AI_MAX_TOKENS repository variable (default 200000).
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+    paths:
+      - "demo-apps/**"
+      - "src/mvpsync/**"
+      - "scripts/ai-fake-replies/**"
+      - "scripts/demo_*"
+      - ".github/workflows/ai-fix-demo.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-fix-demo-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  API_LEVEL: "37"
+  GRADLE_VERSION: "9.7.1"
+
+jobs:
+  ai-fix:
+    # Other labels don't need a new run.
+    if: github.event.action != 'labeled' || github.event.label.name == 'ai-fix'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: notes-xml
+            pkg: com.example.notes
+    env:
+      LIVE: ${{ github.event.action == 'labeled' && github.event.label.name == 'ai-fix' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -e ".[ai]"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: ${{ env.GRADLE_VERSION }}
+
+      - name: Build the app as it is
+        run: |
+          mkdir -p work evidence
+          cp -r "demo-apps/${{ matrix.app }}" work/before
+          gradle -p work/before --no-daemon --console=plain assembleDebug > evidence/build-before.log 2>&1 \
+            || { tail -n 40 evidence/build-before.log; exit 1; }
+          cp work/before/app/build/outputs/apk/debug/app-debug.apk evidence/before.apk
+
+      - name: AI fixes with the fake model
+        if: env.LIVE != 'true'
+        run: |
+          cp -r "demo-apps/${{ matrix.app }}" work/ai-fixed
+          mvpsync fix work/ai-fixed --ai --target-sdk "$API_LEVEL" \
+            --provider fake --fake-replies "scripts/ai-fake-replies/${{ matrix.app }}" \
+            --summary evidence/ai-summary.md --json evidence/ai-summary.json
+
+      - name: AI fixes with the real model (ai-fix label)
+        if: env.LIVE == 'true'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          MVPSYNC_AI_MAX_TOKENS: ${{ vars.MVPSYNC_AI_MAX_TOKENS || '200000' }}
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "::error::The ai-fix label needs an ANTHROPIC_API_KEY Actions secret in this repository."
+            exit 1
+          fi
+          cp -r "demo-apps/${{ matrix.app }}" work/ai-fixed
+          mvpsync fix work/ai-fixed --ai --target-sdk "$API_LEVEL" \
+            --summary evidence/ai-summary.md --json evidence/ai-summary.json
+
+      - name: Check the result
+        run: |
+          diff -ru "demo-apps/${{ matrix.app }}" work/ai-fixed -x build -x .gradle > evidence/ai-fix.diff || true
+          cat evidence/ai-summary.md
+          python - <<'PY'
+          import json, os, sys
+          data = json.load(open("evidence/ai-summary.json"))
+          fixes = [f for a in data["apps"] for f in a["ai_fixes"]]
+          for f in fixes:
+              print(f"{f['id']}: {f['status']} after {len(f['attempts'])} attempt(s)")
+          if not fixes:
+              sys.exit("no AI fix was tried")
+          # The fake model's replies are known-good, so anything short of fixed is a pipeline bug.
+          # A real model may fail a fix; that's a result to read, not a broken build.
+          if os.environ["LIVE"] != "true" and any(f["status"] != "fixed" for f in fixes):
+              sys.exit("the pipeline didn't land the canned fix")
+          PY
+          cp work/ai-fixed/app/build/outputs/apk/debug/app-debug.apk evidence/ai-fixed.apk
+          mvpsync scan work/ai-fixed --target-sdk "$API_LEVEL" --quiet --out evidence/scan-ai-fixed
+          {
+            echo "## ${{ matrix.app }}: AI fixes ($([ "$LIVE" = true ] && echo 'real model' || echo 'fake model'))"
+            echo
+            cat evidence/ai-summary.md
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ai-fix-${{ matrix.app }}
+          path: evidence
+
+  screenshots:
+    needs: ai-fix
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: notes-xml
+            pkg: com.example.notes
+    env:
+      ANDROID_AVD_HOME: /home/runner/.android/avd
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ai-fix-${{ matrix.app }}
+          path: evidence
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install the emulator and a system image
+        run: |
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          AVDM="$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" --list 2>/dev/null | awk '{print $1}' | grep -E "^system-images;android-${API_LEVEL}(\.[0-9]+)?;" | sort -u > images.txt
+          IMG=$(grep -E ";google_apis;x86_64$" images.txt | head -1)
+          [ -n "$IMG" ] || IMG=$(grep -E ";x86_64$" images.txt | head -1)
+          echo "Using $IMG"
+          test -n "$IMG"
+          "$SDKM" --install emulator platform-tools "$IMG" > /dev/null
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$AVDM" create avd -n demo -k "$IMG" -d pixel_7 --force
+      - name: Boot the emulator and take screenshots
+        env:
+          INSTALL_FLAGS: -g
+          PKG: ${{ matrix.pkg }}
+          VARIANTS: before ai-fixed
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          emulator -avd demo -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot > emulator.log 2>&1 &
+          timeout 900 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 5; done' || { tail -50 emulator.log; exit 1; }
+          for s in window_animation_scale transition_animation_scale animator_duration_scale; do
+            adb shell settings put global "$s" 0
+          done
+          bash scripts/demo_screenshots.sh evidence "shots/${{ matrix.app }}"
+          adb emu kill || true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Contact sheet
+        run: |
+          pip install pillow
+          python scripts/demo_contact_sheet.py shots sheets "before=Before: as written" "ai-fixed=After mvpsync fix --ai"
+          for f in sheets/*.png; do
+            # Lets tools that can read job logs, but not artifact storage, see the evidence.
+            echo "BEGIN-PNG $(basename "$f")"; base64 -w 0 "$f"; echo; echo "END-PNG"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ai-fix-screenshots-${{ matrix.app }}
+          path: |
+            shots
+            sheets
