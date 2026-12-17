@@ -209,6 +209,7 @@ jobs:
           echo no | "$AVDM" create avd -n demo -k "$IMG" -d pixel_7 --force
       - name: Boot the emulator and take screenshots
         env:
+          INSTALL_FLAGS: -g
           PKG: ${{ matrix.pkg }}
           VARIANTS: before bumped ai-fixed
         run: |
