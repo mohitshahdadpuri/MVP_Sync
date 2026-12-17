@@ -31,3 +31,11 @@ jobs:
         with:
           name: sample-report
           path: reports/
+      - name: Build the sample dashboard (demo apps, fake model, no API key)
+        run: scripts/demo_dashboard.sh site
+      - name: Upload the sample dashboard
+        if: matrix.python-version == '3.13'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sample-dashboard
+          path: site/

@@ -48,6 +48,11 @@ def build_parser() -> argparse.ArgumentParser:
     skill.add_argument("--out", type=Path, default=None,
                        help="folder to write the skill into (default: skills/android-target-sdk-upgrade)")
 
+    dash = sub.add_parser("dashboard", help="build a static dashboard from scan reports and fix summaries")
+    dash.add_argument("reports", type=Path, nargs="+",
+                      help="folders (or files) holding report.json and any fix summary JSON")
+    dash.add_argument("--out", type=Path, default=Path("site"), help="folder to write the site into (default: site)")
+
     scan = sub.add_parser("scan", help="scan a folder of Android apps")
     scan.add_argument("portfolio", type=Path, help="one app, or a folder holding many")
     scan.add_argument(
@@ -267,6 +272,14 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_scan(args)
     if args.command == "fix":
         return cmd_fix(args)
+    if args.command == "dashboard":
+        from mvpsync.dashboard import build_site
+        written, problems = build_site(args.reports, args.out)
+        for problem in problems:
+            print(f"warning: {problem}", file=sys.stderr)
+        apps = sum(p.parent.name == "apps" for p in written)
+        print(f"Wrote {args.out / 'index.html'} and {apps} app page(s)")
+        return 0 if apps else 1
     if args.command == "skill":
         from mvpsync.skill import SKILL_NAME, export_skill
         out = args.out or Path("skills") / SKILL_NAME
