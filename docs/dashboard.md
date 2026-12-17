@@ -17,7 +17,7 @@ mvpsync dashboard reports --out site
 subfolders). A file is used if it's a scan report (`report.json` from `mvpsync scan`)
 or a fix summary (from `mvpsync fix --ai --json`); anything else is skipped. You can
 pass several folders. When the same app appears in more than one scan, the newest
-scan wins. A fix summary attaches to the app with the same name.
+scan is shown and the older ones make its history. A fix summary attaches to the app with the same name.
 
 To see one without an API key, run `scripts/demo_dashboard.sh site`. It scans copies of
 the four demo apps, runs the AI fixes with the fake model (canned replies, no build) and
@@ -48,7 +48,62 @@ builds the site. CI does the same on every pull request and uploads the result a
     was applied instead, the page says so;
   - *open*: no fix run covered this app.
 
-`data.json` in the site folder has the same per-app states for other tools.
+`data.json` in the site folder has the same per-app states for other tools, plus each
+app's history and screenshot paths.
+
+## History
+
+Keep each scan's report in its own folder and pass them all:
+
+```bash
+mvpsync dashboard reports/2026-12-01 reports/2026-12-08 reports/2026-12-15 --out site
+```
+
+The newest scan of each app is the one shown. When there's more than one scan, the
+portfolio page gets a History table (one row per scan: apps, how many are at risk or
+need work, high findings, all findings) and each app page gets its own (readiness and
+findings by severity per scan). A count that went up since the scan before is red, and
+one that went down is green.
+
+## Screenshots
+
+Put images in a folder per app, named like the app in the report, and pass the parent:
+
+```
+shots/
+  notes-xml/before.png
+  notes-xml/bumped.png
+  notes-xml/ai-fixed.png
+```
+
+```bash
+mvpsync dashboard reports --screenshots shots --out site
+```
+
+A `screenshots` folder inside a report folder is picked up without the option.
+`before`, `bumped`, `fixed` and `ai-fixed` come first, in that order, with captions
+("Before: as written", "Only the target SDK raised", "After the rule fixes", "After the
+AI fixes"); other images follow, captioned with their file name. The images are copied
+into the site. `scripts/demo_screenshots.sh` writes them in this layout.
+
+## In CI
+
+- Every pull request: the `sample-dashboard` artifact (demo apps, fake model, no build).
+- The `ai-fix-demo` workflow: after the AI fix and screenshot jobs, a `dashboard` job
+  builds the `ai-fix-dashboard` artifact from that run's real evidence: a scan of the
+  four demo apps as written, the AI fix results from the verified builds, and the API 37
+  emulator screenshots before, with only the SDK raised, and after the AI fixes. When the
+  run used the real model (the `ai-fix` label), the dashboard shows that model and its
+  token use.
+
+## Publishing to GitHub Pages
+
+`.github/workflows/dashboard-pages.yml` publishes a dashboard to GitHub Pages. It only
+runs when started by hand (Actions > dashboard-pages > Run workflow), and it needs Pages
+turned on first with **Settings > Pages > Source: GitHub Actions**; the workflow doesn't
+change any setting. Leave `run_id` empty to publish the sample dashboard, or give the id
+of an `ai-fix-demo` run (the number in its URL) to publish that run's dashboard. In a
+public repository the site is public.
 
 ## Safety
 

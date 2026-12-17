@@ -52,6 +52,8 @@ def build_parser() -> argparse.ArgumentParser:
     dash.add_argument("reports", type=Path, nargs="+",
                       help="folders (or files) holding report.json and any fix summary JSON")
     dash.add_argument("--out", type=Path, default=Path("site"), help="folder to write the site into (default: site)")
+    dash.add_argument("--screenshots", type=Path, action="append",
+                      help="folder with one subfolder of images per app, named like the app (repeatable)")
 
     scan = sub.add_parser("scan", help="scan a folder of Android apps")
     scan.add_argument("portfolio", type=Path, help="one app, or a folder holding many")
@@ -274,10 +276,10 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_fix(args)
     if args.command == "dashboard":
         from mvpsync.dashboard import build_site
-        written, problems = build_site(args.reports, args.out)
+        written, problems = build_site(args.reports, args.out, args.screenshots)
         for problem in problems:
             print(f"warning: {problem}", file=sys.stderr)
-        apps = sum(p.parent.name == "apps" for p in written)
+        apps = sum(p.parent.name == "apps" and p.suffix == ".html" for p in written)
         print(f"Wrote {args.out / 'index.html'} and {apps} app page(s)")
         return 0 if apps else 1
     if args.command == "skill":

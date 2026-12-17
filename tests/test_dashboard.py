@@ -162,3 +162,74 @@ def test_demo_apps_end_to_end_with_the_fake_model(tmp_path):
     assert by_name["notes-xml"].finding_state("E2E-010") == "ai"
     assert by_name["notes-rn"].finding_state("RN-010") == "ai"
     assert by_name["notes-rn"].finding_state("RN-011") == "ai"
+
+
+def test_history_across_scans(portfolio, tmp_path):
+    first, second = tmp_path / "week1", tmp_path / "week2"
+    scan(portfolio, first)
+    scan(portfolio, second)
+    old = json.loads((first / "report.json").read_text())
+    old["generated_at"] = "2026-12-01T09:00:00+00:00"
+    # A week ago xml-notes had one more high finding.
+    app = next(a for a in old["apps"] if a["name"] == "xml-notes")
+    app["counts"]["high"] += 1
+    (first / "report.json").write_text(json.dumps(old))
+    build_site([first, second], tmp_path / "site")
+    index = (tmp_path / "site" / "index.html").read_text()
+    assert "<h2>History</h2>" in index and "2026-12-01 09:00" in index
+    assert 'class="down"' in index      # high findings went down
+    page = (tmp_path / "site" / "apps" / "xml-notes.html").read_text()
+    assert "<h2>History</h2>" in page and 'class="down"' in page
+    data = json.loads((tmp_path / "site" / "data.json").read_text())
+    assert len(data["scans"]) == 2
+    xml = next(a for a in data["apps"] if a["name"] == "xml-notes")
+    assert [h["generated_at"][:10] for h in xml["history"]][0] == "2026-12-01"
+
+
+def test_one_scan_has_no_history(portfolio, tmp_path):
+    scan(portfolio, tmp_path / "reports")
+    build_site([tmp_path / "reports"], tmp_path / "site")
+    assert "History" not in (tmp_path / "site" / "index.html").read_text()
+
+
+def test_screenshots_are_copied_and_shown_in_order(portfolio, tmp_path):
+    reports = tmp_path / "reports"
+    scan(portfolio, reports)
+    shots = tmp_path / "shots" / "xml-notes"
+    shots.mkdir(parents=True)
+    for name in ("ai-fixed.png", "before.png", "bumped.png", "notes.txt", "tablet view.png"):
+        (shots / name).write_bytes(b"\x89PNG fake")
+    # Screenshots inside a report folder are found without --screenshots.
+    (reports / "screenshots" / "compose-shop").mkdir(parents=True)
+    (reports / "screenshots" / "compose-shop" / "before.png").write_bytes(b"\x89PNG")
+    assert main(["dashboard", str(reports), "--out", str(tmp_path / "site"),
+                 "--screenshots", str(tmp_path / "shots")]) == 0
+    site = tmp_path / "site"
+    page = (site / "apps" / "xml-notes.html").read_text()
+    order = [page.index(c) for c in ("Before: as written", "Only the target SDK raised",
+                                     "After the AI fixes", "tablet view")]
+    assert order == sorted(order)
+    assert 'src="xml-notes/tablet%20view.png"' in page
+    assert (site / "apps" / "xml-notes" / "before.png").read_bytes() == b"\x89PNG fake"
+    assert not (site / "apps" / "xml-notes" / "notes.txt").exists()
+    assert (site / "apps" / "compose-shop" / "before.png").is_file()
+    assert "Screenshots" not in (site / "apps" / "capacitor-news.html").read_text()
+    for page in site.rglob("*.html"):
+        parser = Links()
+        parser.feed(page.read_text())
+        for href in parser.hrefs:
+            if not href.startswith(("http", "#")):
+                assert (page.parent / href.replace("%20", " ")).is_file(), href
+
+
+def test_an_app_name_cant_reach_outside_the_screenshots_folder(portfolio, tmp_path):
+    reports = tmp_path / "reports"
+    scan(portfolio, reports)
+    data = json.loads((reports / "report.json").read_text())
+    data["apps"][0]["name"] = "../secret"
+    (reports / "report.json").write_text(json.dumps(data))
+    (tmp_path / "secret").mkdir()
+    (tmp_path / "secret" / "key.png").write_bytes(b"x")
+    (tmp_path / "shots").mkdir()
+    build_site([reports], tmp_path / "site", [tmp_path / "shots"])
+    assert not list((tmp_path / "site").rglob("key.png"))
